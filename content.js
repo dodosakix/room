@@ -1,0 +1,24 @@
+// All the words in the laptop. Change them here, nothing else needs touching.
+export const DRAFT = true;            // shows the small "draft" notes while the texts are still placeholders
+export const email = 'dgollu@umass.edu';
+export const links = { linkedin: 'https://www.linkedin.com/in/derinyagizgollu', unimind: 'https://unimind.consulting', youtube: '' };
+
+export const about = `<h2>Hi, I'm Derin.</h2><p>I grew up in Istanbul and I study at UMass Amherst. The major I wanted didn't exist, so I put one together: computer science, psychology, sociology, business and philosophy, all pointed at technology that actually helps people.</p><span class="hand">this is my room. most things in it do something.</span><p>I co-founded UniMind, I make a vlog where my friends and I rate small towns, and I build websites when I should be sleeping.</p>`;
+
+export const unimind = `<h2>UniMind</h2><p>When I was applying to universities I couldn't trust a ranking without knowing how the number was made. So I built my own in a spreadsheet, with weights for the things I cared about.</p><p>That spreadsheet turned into UniMind, a ranking and advising platform that starts from the student and not from the list.</p>`;
+
+export const vlog = { intro: `<h2>We rate towns.</h2><p>My friends and I pick a New England town, spend a day there and give it a score at the end.</p>`, eps: [['1', 'Brattleboro, Vermont', 'out now'], ['2', 'New Haven, Connecticut', 'out now'], ['3', 'somewhere with good food', 'soon']] };
+
+export const posts = [{
+  id: 'room', title: 'I put my room on the internet', when: 'December 2026', body: `
+<p>One night in December I took about forty photos of my dorm room, sent them to an AI and went to sleep. When I woke up there was a room. It was close, but it wasn't mine yet. So that morning I took a hundred more, walked around with a scanner app and wrote the alphabet on a piece of paper.</p>
+<p>Everything in here comes from those. The sizes are from the scan. The handwriting is my handwriting. The tapes in the drawer are the tapes in my drawer. The orange really was half peeled, and the bear really does wear a mask.</p>
+<span class="hand">I still can't explain the bear.</span>
+<p>Almost none of it is a photo, though. Every object is a small 3D model written in code. The light was calculated once, slowly, and then painted onto the surfaces, which is why the room can run on a phone. What plays on the boombox isn't what is on the tapes, those are twelve small tunes written for this room.</p>
+<p>The idea comes from Felix Rieseberg, whose desk made me want one of my own. Mine is messier.</p>` }];
+
+export const likes = [['Films', 'Parasite, Knives Out, Eternal Sunshine of the Spotless Mind, Before Midnight'], ['Artists', 'Hokusai and Bernini. Water and marble that looks like water.'], ['Cameras', 'Fujifilm X-T30 II, Canonet QL17'], ['Team', 'Beşiktaş, unfortunately and forever']];
+
+export const trash = [['sleep schedule.xlsx', 'never opened'], ['essay_final_FINAL_2.docx', 'was not final'], ['untitled folder 14', 'contains untitled folder 15'], ['room before the photos.jpg', 'deleted for everyone’s safety'], ['orange_v1.glb', 'looked like a planet']];
+
+export const photos = ['photo0.webp', 'photo1.webp', 'photo2.webp', 'photo3.webp'];

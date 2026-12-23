@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Derin's room</title>
+<meta name="claude:search" content="Derin Göllü's personal website: his dorm room at night as an interactive 3D space. It opens on a blue screen with rising water, pulls back out of a laptop into the room, and lets you click objects or walk around with the arrow keys. The laptop holds pages about him, UniMind, a town vlog, writing and photos. Also called a 3D room portfolio.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Derin's dorm room at night. Click things to use them, drag to look around, arrow keys to walk."></canvas>
+<canvas id="ink" aria-hidden="true"></canvas>
+<canvas id="sea" aria-hidden="true"></canvas>
+<div id="intro"><h1 class="sr">Hi, I'm Derin.</h1><p class="sr">This is my unconventional website. If you want to learn about me, I'd advise you to just send an email instead of going through this mess of a room.</p>
+<a id="mailhit" href="#" aria-label="send an email"></a><p id="pct" aria-hidden="true">0%</p><p id="note" role="status">moving the clothes off the chair…</p>
+<button id="come" hidden><svg viewBox="0 0 70 34" width="70" height="34" aria-hidden="true"><path d="M2 20c14-9 32-12 58-6M48 4c5 4 9 7 13 10-5 3-9 7-13 13"/></svg><span>click to come in anyway</span></button></div>
+
+<header id="top"><button id="name">Derin Göllü</button><div><button id="walk" class="ic" aria-pressed="false" title="Walk around"><svg viewBox="0 0 24 24"><path d="M8.4 4.2c1.8 0 2.9 1.9 2.7 4.3-.2 1.8-.8 2.6-.9 4.2H6.6c-.2-1.6-1-2.600-1.100-4.500C5.300 6 6.700 4.200 8.400 4.200zM6.900 15h3.200c.1 1.500-.500 2.600-1.700 2.600S6.800 16.500 6.900 15zM15.700 7.600c1.700.1 3 1.900 2.700 4.100-.2 1.800-1 2.700-1.300 4.200l-3.500-.400c.1-1.600-.400-2.500-.500-4.300-.100-2.300 1-3.700 2.600-3.600zM13.400 17.700l3.200.400c-.1 1.500-.800 2.400-2 2.300-1.100-.1-1.500-1.200-1.200-2.700z"/></svg></button><button id="mute" class="ic" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.400L12 18.500v-13L7.400 9.500zM15 9c1.700 1.600 1.700 4.400 0 6M17.600 6.600c3 3 3 7.800 0 10.800"/></svg></button><button id="more" class="pill">Index</button></div></header>
+<button id="back" class="pill" hidden><svg viewBox="0 0 20 20" width="15" height="15"><path d="M12 4 6 10l6 6"/></svg>back</button>
+<p id="hint" aria-live="polite"></p>
+<section id="album" aria-label="Album" inert><div><h3></h3><p></p></div><button class="pill go" data-a="play">put it on</button><a class="pill" target="_blank" rel="noopener">the real one on Spotify</a><button class="pill" data-a="back">put it back</button></section><div id="drift" aria-hidden="true"><b></b><i></i></div><div id="pad" hidden><button data-k="w">▲</button><button data-k="a">◀</button><button data-k="s">▼</button><button data-k="d">▶</button><button data-k="shift" class="dr">drift</button></div>
+
+<aside id="index" aria-label="Index" inert><button class="x" aria-label="Close index">×</button>
+<ul class="big"><li><button data-app="about">About me</button></li><li><button data-app="unimind">UniMind</button><em>my startup</em></li><li><button data-app="vlog">Town vlog</button><em>we rate towns</em></li><li><button data-app="writing">Writing</button></li><li><button data-go="photo">Photos</button></li><li><button data-app="hi">Say hi</button></li></ul>
+<h2>Around the room</h2><ul id="places"><li><button data-go="home">the whole room</button></li><li><button data-go="desk">desk</button></li><li><button data-go="shelf">window shelf</button></li><li><button data-go="window">window</button></li><li><button data-go="music">boombox</button></li><li><button data-go="drawer">my tapes</button></li><li><button data-go="keys">keyboard</button></li><li><button data-go="corner">fridge and guitar</button></li><li><button data-go="mate">my roommate’s desk</button></li><li><button data-go="mybed">my bed</button></li><li><button data-go="beds">his bed</button></li><li><button data-go="closet">his closet</button></li><li><button data-act="lamp">lamp on or off</button></li><li><button data-act="sky">day or night</button></li></ul>
+<p class="foot"><span id="found">0 found</span><button id="totext">plain text version</button></p><p class="cred">The car sounds like <a href="https://freesound.org/s/240671/" target="_blank" rel="noopener">a 1964 Chrysler V8</a> recorded by lonemonk, cut up and sped up. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p></aside>
+
+<div id="os" aria-label="Laptop"></div>
+<article id="reader" aria-label="Writing" inert><button class="x" aria-label="Close">×</button><div></div></article>
+<main id="plain"></main>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script>
+{ const t=on=>document.body.classList.toggle('text',on); window.plain=t;
+  const bad=m=>{ if(!document.body.classList.contains('ready')){ console.error(m); t(true); } };
+  addEventListener('unhandledrejection',e=>bad(e.reason)); addEventListener('error',e=>{ if(e.target&&e.target.tagName==='SCRIPT') bad('script '+e.target.src); else if(e.message) bad(e.message); },true); }
+</script>
+<script type="module" src="intro.js"></script>
+<script type="module" src="os.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
