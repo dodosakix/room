@@ -7,6 +7,12 @@ export const EYE = [.0303, 1.2352, .3176];   // where his eyes turn
 const CLASS = { 1: [[9.08, 9.92], [11.25, 12.08], [14.5, 15.75]], 2: [[10, 11.25], [13, 14.25]], 3: [[9.08, 9.92], [11.25, 12.08]], 4: [[10, 11.25], [13, 14.25], [16, 17]], 5: [[9.08, 9.92], [11.25, 12.08]] }, FOOD = [[12.25, 12.9], [17.7, 18.4]];
 const SAY = [{ game: 'one second. ranked', code: 'one second. it almost works', study: 'one second. one more page', video: 'one second. it’s the good part' }, 'this is fries', 'what’s up', 'did you move my charger?', 'he’s not here. he’s never here', 'you can sit on the beanbag', { game: 'I have an exam. I also have this game', code: 'I have an exam. I also have this bug', study: 'I have an exam. quiz me later', video: 'I have an exam. this is my break' }], DIED = ['I died because of you', 'great. dead again', 'that was lag'], NO = ['he can’t hear you. headphones', 'no answer', 'he did hear you. he’s just busy'], SLEEP = ['five more minutes', 'mmh', 'is it six?', 'no'];
 
+// where he is at a given moment
+export function where(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', weekday: 'short', day: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(k => [k.type, k.value])), x = +p.hour + p.minute / 60, wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), hm = v => `${((v | 0) + 11) % 12 + 1}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`;
+  if (x >= 21 || x < 6) return { at: 'bed', act: 'sleep' }; for (const [u, v] of CLASS[wd] || []) if (x >= u && x < v) return { at: 'class', back: hm(v + .15) }; for (const [u, v] of FOOD) if (x >= u && x < v) return { at: 'food', back: hm(v) };
+  const s = Math.sin((+p.day * 37.7 + wd * 11.3 + (x * 1.34 | 0)) * 12.9898) * 43758.5453, r = s - Math.floor(s), late = x > 18.4 || wd % 6 === 0; return { at: 'desk', act: x < 7.5 ? 'video' : late ? (r < .72 ? 'game' : r < .88 ? 'video' : 'code') : r < .34 ? 'code' : r < .66 ? 'study' : r < .9 ? 'game' : 'video' };
+}
 export function roomie(X) {
   const { S, DAY, B, BONE, groups, snd, cam, bubble, hint, find, calm, scr, once } = X, g = groups.leo, bed = groups.leos, ph = groups.lphones, me = { at: '', act: 'game', screen: null }; if (!g) return { step() { }, click() { }, sleepy() { }, react() { }, at: 'desk', status: () => ({ at: 'desk' }) };
   const P0 = g.position.clone(), q = () => new T.Quaternion(), Qn = q(), Qd = q(), Qu = q(), Ql = q(), Qh = q(), qa = q(), qb = q(), e = new T.Euler(), H = V(), E = V(), W = V(), tg = V(), a = V(), b = V(), dir = V(), pole = V(), one = V(1, 1, 1), I = q(), M = BONE.m.value, HP = { p: V(), q: q() }, GZ = { y: 0, p: 0, ty: 0, tp: 0, w: 0 }, gm = new T.Matrix4(), ev = V();
@@ -18,12 +24,7 @@ export function roomie(X) {
   const nc = document.createElement('canvas'); nc.width = nc.height = 256; const nt = new T.CanvasTexture(nc); nt.colorSpace = T.SRGBColorSpace; nt.anisotropy = 8; const nm = new T.Mesh(new T.PlaneGeometry(.082, .082, 1, 6), new T.MeshBasicMaterial({ map: nt, side: T.DoubleSide })); { const p = nm.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const k = .5 - p.getY(i) / .082; p.setZ(i, .0008 + .010 * k * k); } } nm.rotation.y = Math.PI; nm.position.copy(B(.865, 3.3505, 1.150)); nm.visible = false; nm.layers.enable(1); X.scene.add(nm);
   function note(l) { const c = nc.getContext('2d'); c.fillStyle = '#ffe36e'; c.fillRect(0, 0, 256, 256); const s = c.createLinearGradient(0, 0, 0, 256); s.addColorStop(0, 'rgba(140,100,0,.16)'); s.addColorStop(.2, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(255,255,255,.18)'); c.fillStyle = s; c.fillRect(0, 0, 256, 256); c.fillStyle = '#26232c'; c.textAlign = 'center'; c.font = '400 58px Hand, cursive'; l.forEach((t, i) => c.fillText(t, 128, 82 + i * 58)); nt.needsUpdate = true; }
 
-  // ---- where he is at a given moment
-  function status(d = DAY.now()) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', weekday: 'short', day: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(k => [k.type, k.value])), x = +p.hour + p.minute / 60, wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), hm = v => `${((v | 0) + 11) % 12 + 1}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`;
-    if (x >= 21 || x < 6) return { at: 'bed', act: 'sleep' }; for (const [u, v] of CLASS[wd] || []) if (x >= u && x < v) return { at: 'class', back: hm(v + .15) }; for (const [u, v] of FOOD) if (x >= u && x < v) return { at: 'food', back: hm(v) };
-    const s = Math.sin((+p.day * 37.7 + wd * 11.3 + (x * 1.34 | 0)) * 12.9898) * 43758.5453, r = s - Math.floor(s), late = x > 18.4 || wd % 6 === 0; return { at: 'desk', act: x < 7.5 ? 'video' : late ? (r < .72 ? 'game' : r < .88 ? 'video' : 'code') : r < .34 ? 'code' : r < .66 ? 'study' : r < .9 ? 'game' : 'video' };
-  }
+  const status = (d = DAY.now()) => where(d);
   const head = () => V().copy(P0).add(V(0, 1.44, .25)), say = s => bubble(head(), s);
   // ---- taking the headphones off, talking, putting them back on. all of it is one clock, so hand and headphones stay together
   const LEN = { talk: 6.6, died: 4.2, shirt: 7.2, no: 2.4 };

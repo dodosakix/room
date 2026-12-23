@@ -6,9 +6,10 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + 
 // how strong the light from the sky is (night = 1) for every height of the sun, in red, green and blue. the evening is warmer than the morning
 const SKY = [[-17, .42, .58, 1], [-10, .62, .86, 1.55], [-6, 1.9, 2.15, 3.7], [-3, 4.6, 4.5, 6.2], [0, 8.6, 8.4, 9.8], [4, 14, 14.6, 16.6], [10, 20.5, 21.8, 24.6], [30, 25, 27.4, 30.8], [72, 28, 30.5, 34]], WARM = [1.34, .98, .72];
 const DAY = 864e5, W = [[1.24, 2.64], [3.87, 4.90]];
+export const shift = () => { const h = /[?&]time=([\d.]+)/.exec(location.search), f = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); return h ? (Math.min(24, +h[1]) - f.getHours() - f.getMinutes() / 60) * 36e5 : 0; };   // ?time=20 opens the room at eight in the evening
 export class Day {
   constructor({ R, scene, U, VIEW, snow, rain, open, quiet }) {
-    Object.assign(this, { R, scene, U, VIEW, snow, rain, open }); this.off = 0; { const h = /[?&]time=([\d.]+)/.exec(location.search); if (h) { const f = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); this.off = (Math.min(24, +h[1]) - f.getHours() - f.getMinutes() / 60) * 36e5; } }   // ?time=20 opens the room at eight in the evening
+    Object.assign(this, { R, scene, U, VIEW, snow, rain, open }); this.off = shift();
     this.go = null; this.t = Date.now() + this.off; this.name = 'now'; this.alt = -20; this.az = 0; this.q = 0; this.cloud = .15; this.fog = 0; this.dirty = 9; this.base = new T.Vector3(); this.sig = 1e9; this.boost = new T.Vector3(); this.sky = [0, 0];
     const w = quiet ? 1024 : 2048, h = w / 2, dt = new T.DepthTexture(w, h, T.UnsignedIntType); dt.compareFunction = T.LessEqualCompare; dt.minFilter = dt.magFilter = T.LinearFilter; this.rt = new T.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false }); Sun.t.value = dt;
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 9); this.cam.layers.set(1); this.cam.matrixAutoUpdate = false; this.mat = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); this.d = new T.Vector3(-1, 0, 0); { const o = R.getRenderTarget(); R.setRenderTarget(this.rt); R.clear(true, true, false); R.setRenderTarget(o); }   // the shadow picture has to exist before anything is drawn with it

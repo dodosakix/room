@@ -2,10 +2,10 @@
 export function carToy(X) {
   const { T, S, cam, cur, scene, groups, group, once, snd, held, clamp, lerp, ease, hint, find, ui, each, U, D, R, SPACE, DAY } = X, g = group('car'), r0 = g.userData.r, P = g.userData.p;
   const ax = new T.Vector3(Math.cos(r0), 0, -Math.sin(r0)), fw = new T.Vector3(Math.sin(r0), 0, Math.cos(r0)), up = new T.Vector3(0, 1, 0), q1 = new T.Quaternion(), q2 = new T.Quaternion(), WR = .0144, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-  const body = new T.Group(); for (const c of [...g.children]) body.add(c); g.add(body); g.updateMatrixWorld(true); const wheels = [0, 1, 2, 3].map(i => { const w = groups['cw' + i]; if (w) { g.attach(w); w.userData.p = w.position.clone(); } return w; });   // 0,1 steer, 2,3 drive
+  const body = new T.Group(); for (const c of [...g.children]) body.add(c); g.add(body); g.userData.into = body; g.updateMatrixWorld(true); const wheels = [0, 1, 2, 3].map(i => { const w = groups['cw' + i]; if (w) { g.attach(w); w.userData.p = w.position.clone(); } return w; });   // 0,1 steer, 2,3 drive
   const C = { on: false, x: 0, y: 0, th: 0, vx: 0, vy: 0, w: 0, st: 0, g: 1, hop: 1, cth: 0, slip: 0, rpm: 0, gear: 0, cut: 0, gas: 0, roll: 0, rv: 0, pit: 0, pv: 0, a: [0, 0, 0, 0], sp: 0, dt: 0, pts: 0, run: 0, dir: 0, best: 0, k: [1, 1, 1] }, KEY = 'derin-drift'; try { C.best = +localStorage.getItem(KEY) || 0; } catch { }
-  const mats = []; g.traverse(o => { if (o.isMesh && o.material.userData.uS) mats.push([o.material, o.material.userData.uS.value.clone()]); });
-  const led = v => each('car', o => o.userData.m === 'led' && o.material.color.setScalar(v)), tail = v => each('car', o => o.userData.m === 'tailr' && o.material.color.set('#ff2418').multiplyScalar(v)); tail(.10);
+  const mats = [];
+  const led = v => each('car', o => o.userData.m === 'led' && o.material.color.setScalar(v)), tail = v => each('car', o => o.userData.m === 'tailr' && o.material.color.set('#ff2418').multiplyScalar(v)); X.late('c', () => { g.traverse(o => { if (o.isMesh && o.material.userData.uS) mats.push([o.material, o.material.userData.uS.value.clone()]); }); tail(C.on ? .8 : .10); });   // its shapes come after the room
 
   // ---- light: the floor is dark in places, so the car takes on the light of the spot it is standing on
   const fl = D.fl; function light(x, y, out) { if (!fl) return out; const u = clamp((x - fl.x) / fl.c - .5, 0, fl.nx - 1.001), v = clamp((y - fl.y) / fl.c - .5, 0, fl.ny - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j; for (let n = 0; n < 3; n++) { const f = (p, q) => fl.d[n][q * fl.nx + p]; out[n] = lerp(lerp(f(i, j), f(i + 1, j), a), lerp(f(i, j + 1), f(i + 1, j + 1), a), b) / 1000; } return out; }

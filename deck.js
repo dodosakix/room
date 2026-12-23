@@ -3,13 +3,13 @@ import { ALBUMS, STATIONS, apple, spotify } from './music.js';
 
 export const names = [...Array(9).keys()].map(i => 'tape' + i).concat('cd0', 'cd1', 'cd2');
 export function deck(X) {
-  const { T, S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex } = X;
+  const { T, S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex, kid } = X;
   const V = () => new T.Vector3(), Q = () => new T.Quaternion(), ax = new T.Vector3(1, 0, 0), up = new T.Vector3(0, 1, 0), OUT = .350, inside = ['drawer', 'player', ...names];
   const D = { k: 0, goal: 0 }, H = { n: null, i: -1, k: 0, goal: 0 }, door = { a: 0, goal: 0 }, lid = { a: 0, goal: 0 }, key = {}; let inn = -1, busy = false, spin = 0, drop = null, rec = 0, told = false;
   const box = $('#album'), RY = Q(), RX = Q(), IY = Q(), q1 = Q(), q2 = Q(), v1 = V(), v2 = V(), v3 = V(), R0 = group('tapedoor').userData.r, nrm = new T.Vector3(Math.sin(R0) * .56, .83, Math.cos(R0) * .56), front = new T.Vector3(Math.sin(R0), 0, Math.cos(R0));
   RY.setFromAxisAngle(up, R0); IY.copy(RY).invert(); const cass = group('cass'); cass.visible = false; const old = copy('cass');
   // every tape has its own shell: a colour, and one of the nine printed faces
-  const dress = (g, i) => { g.userData.i = i; g.traverse(o => { if (!o.isMesh) return; if (o.userData.m === 'cassb') o.material.color.set(ALBUMS[i].c); if (o.userData.m === 'cassl') { if (!o.material.userData.own) { o.material.map = o.material.map.clone(); o.material.userData.own = 1; } o.material.map.offset.set((i % 3) / 3, -Math.floor(i / 3) / 3); o.material.map.needsUpdate = true; } }); };
+  const dress = (g, i) => { g.userData.i = i; g.traverse(o => { if (!o.isMesh) return; if (o.userData.m === 'cassb') o.material.color.set(ALBUMS[i].c); if (o.userData.m === 'cassl') { if (!o.material.userData.own) { o.material.map = kid(o.material.map); o.material.userData.own = 1; } o.material.map.offset.set((i % 3) / 3, -Math.floor(i / 3) / 3); } }); };
   const tint = i => dress(cass, i);
   const rest = n => v1.copy(groups[n].userData.p).setZ(groups[n].userData.p.z - OUT * (1 - ease(D.k)));
   const place = () => { for (const n of inside) if (n !== H.n) groups[n].position.copy(rest(n)); }; place();

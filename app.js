@@ -10,17 +10,20 @@ import { toys } from './play.js';
 import { deck } from './deck.js';
 import { ALBUMS } from './music.js';
 import { weather, moonPhase, sunAt } from './wx.js';
-import { Day } from './day.js';
-import { roomie, EYE } from './leo.js';
+import { Day, shift } from './day.js';
+import { roomie, EYE, where } from './leo.js';
 import { leoScreens } from './pc.js';
 import { goal } from './goal.js';
 import { phone } from './phone.js';
 import { film } from './film.js';
 import { flyer } from './plane.js';
-import { Space, LOOSE } from './space.js';
+import { Space } from './space.js';
+import * as LOAD from './load.js';
 import { TV, CAN, homog } from './tv.js';
 import { relief, grain, DET, NORMAL, LIGHT, SOFT } from './detail.js';
 
+const mark = n => performance.mark(n);
+if (/[?&]times/.test(location.search)) { const p = document.createElement('pre'); p.id = 'times'; document.body.append(p); let n = 0; setInterval(() => { const e = performance.getEntriesByType('resource'), g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), sum = f => (e.filter(f).reduce((a, r) => a + (r.transferSize || r.encodedBodySize || 0), 0) / 1e6).toFixed(1), rd = performance.getEntriesByName('ready')[0]?.startTime; p.textContent = performance.getEntriesByType('mark').map(m => (m.startTime / 1000).toFixed(2).padStart(6) + '  ' + m.name).join('\n') + `\n${sum(r => !rd || r.responseEnd < rd)} MB before ready, ${sum(() => true)} MB now\n${x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''}\n${innerWidth}x${innerHeight} @${devicePixelRatio}, drawn at ${Math.round((PIC?.scale || 0) * 100)}%, graphics ${(PIC?.gpu || 0).toFixed(1)} ms, programs ${R.info.programs.length}`; }, 500); }   // open the page with ?times and take a screenshot: where the time went on that computer
 const $ = s => document.querySelector(s), B = (x, y, z) => new T.Vector3(x, z, -y);   // B() takes the modelling axes: x east, y north, z up
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -32,31 +35,16 @@ const R = new T.WebGLRenderer({ canvas, antialias: false, alpha: true, stencil: 
 R.info.autoReset = false; R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, .03, 60); scene.background = new T.Color(0x020205);
 
-// ------------------------------------------------------------------ loading, with honest progress: every byte that arrives lifts the water
-let need = 1, got = 0, jobsOpen = 0;
-const tick = n => { got += n; I.progress(clamp(got / need, 0, 1) * .93); };
-const rest = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });   // hands the page back for a moment so the water keeps moving
+// ------------------------------------------------------------------ loading: load.js says what comes first
+const { rest, when } = LOAD;
 const boots = v => { try { if (v === undefined) return +(sessionStorage.boots || 0); sessionStorage.boots = v; } catch { return 0; } };   // a phone that ran out of memory loads the page again by itself; the second time everything is smaller
 const LITE = matchMedia('(hover: none)').matches && Math.min(screen.width, screen.height) < 820, BOOT = LITE ? boots() : 0, TINY = BOOT >= 2; if (LITE) boots(BOOT + 1); if (BOOT >= 4) { boots(0); window.plain?.(true); throw new Error('this phone cannot hold the room, here is the text'); }   // phones get the light and the big cloth pictures at half size, it saves a lot of memory
-async function bytes(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); if (!r.body) { const b = await r.arrayBuffer(); tick(b.byteLength); return b; } const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; tick(value.length); } const o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o.buffer; }
-let dec = 0; const decq = [], turn = () => dec < (LITE ? 2 : 6) ? (dec++, null) : new Promise(r => decq.push(r)), next = () => { const n = decq.shift(); n ? n() : dec--; };   // so many pictures are unpacked at the same time, not all of them
-const texs = {}, IBO = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-async function picture(t, u, big) {   // decoded away from the page's own thread, so nothing stutters while it loads
-  jobsOpen++; try {
-    const b = new Blob([await bytes(LITE && D.mob?.[u] ? 'm/' + u : u)], { type: u.endsWith('png') ? 'image/png' : 'image/webp' }); let im; await turn();
-    try {
-      try { im = await createImageBitmap(b, IBO); if (TINY && im.width > 256) { const w = im.width >> 1, h = im.height >> 1; im.close(); im = await createImageBitmap(b, { ...IBO, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); } t.flipY = false; }
-      catch { im = new Image(); im.src = URL.createObjectURL(b); await im.decode(); URL.revokeObjectURL(im.src); t.flipY = true; }
-      t.image = im; t.needsUpdate = true; if (LITE && im.close) { R.initTexture(t); const { width, height } = im; im.close(); t.image = { width, height }; await rest(); }   // the graphics chip has it now, the copy goes
-    } finally { next(); }
-    t.userData.q?.forEach(f => f()); t.userData.q = 0;
-  } catch (e) { console.warn(u, e.message); } jobsOpen--;
-}
-function tex(f, srgb = true) { return texs[f] ??= (() => { const t = new T.Texture(); picture(t, 'tex/' + f, f[1] === '_'); t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; })(); }
-const when = (t, f) => { if (t.userData.q === 0) f(); else (t.userData.q ||= []).push(f); };   // runs f once the picture is there
+const tex = (f, srgb = true) => LOAD.picture('tex/' + f, t => { t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; });
 
-const D = await (await fetch('room.json')).json(), M = D.mats, LMI = D.lm; need = Object.entries(D.files || {}).reduce((a, [f, n]) => a + (LITE && D.mob?.[f] || n), 0) || 19e6;
-const lmt = (n) => { const t = new T.Texture(); picture(t, 'lm/' + n + '.webp', true); t.colorSpace = T.NoColorSpace; t.channel = 1; t.anisotropy = 4; return t; };
+mark('code');
+const D = await LOAD.json('pack.json'), M = D.mats, LMI = D.lm, LEO0 = { bed: 'z', desk: 's' }[where(new Date(Date.now() + shift())).at], NOW = ['a', ...(LEO0 ? [LEO0] : [])], LATER = [...(LEO0 ? [] : ['s']), 'c', ...'sz'.replace(LEO0 || 's', '')];   // packs of shapes: a the room, s Leo at his desk, z Leo asleep, c the car and what lies under the beds
+LOAD.plan(D, R, { phone: LITE, half: TINY, gap: () => S.mode === 'tour' ? 70 : S.mode === 'intro' ? 6 : 30, like: u => u === 'tex/v_night.webp' ? (DAY?.alt < 0 ? 4 : .3) : u === 'tex/v_day.webp' ? (DAY?.alt > 0 ? 4 : .3) : u === 'tex/v_dusk.webp' ? (Math.abs(DAY?.alt + 3) < 7 ? 12 : 1) : 1 }, [...NOW.map(k => `geo/${k}.bin`), 'mini.bin']);
+const lmt = n => LOAD.picture('lm/' + n + '.webp', t => { t.colorSpace = T.NoColorSpace; t.channel = 1; t.anisotropy = 4; });
 const black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.channel = 1; black.needsUpdate = true;
 const flatd = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); flatd.channel = 1; flatd.needsUpdate = true;
 const LM = {}; for (const a of 'ABCDEG') { LM[a] = {}; for (const k of ['lamp', 'scr', 'nite', 'dir', 'vis']) LM[a][k] = LMI[a + '_' + k] ? lmt(a + '_' + k) : k === 'dir' ? flatd : black; }
@@ -66,7 +54,7 @@ const U = { on: { value: new T.Vector3(0, 1.45, 1) }, tint: { value: new T.Color
 const envs = {};   // per zone: lamp off, lamp on, day
 async function loadEnv() {
   const P = new T.PMREMGenerator(R);
-  for (const z of ['desk', 'shelf', 'corner']) { envs[z] = []; for (const s of [0, 1, 2]) { if (!LMI[`env_${z}_${s}`]) continue; const im = await createImageBitmap(new Blob([await bytes(`lm/env_${z}_${s}.webp`)], { type: 'image/webp' }), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, f = new Float32Array(c.width * c.height * 4), k = LMI['env_' + z + '_' + s]; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4, j = ((c.height - 1 - y) * c.width + x) * 4; for (let q = 0; q < 3; q++) f[j + q] = (d[i + q] / 255) ** 3 * k; f[j + 3] = 1; } const t = new T.DataTexture(f, c.width, c.height, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; const fc = f.map((v, i) => i % 4 === 3 ? 1 : Math.min(v, s === 2 ? 9 : .75)), tc = new T.DataTexture(fc, c.width, c.height, T.RGBAFormat, T.FloatType); tc.mapping = T.EquirectangularReflectionMapping; tc.minFilter = tc.magFilter = T.LinearFilter; tc.wrapS = T.RepeatWrapping; tc.needsUpdate = true; envs[z].push({ pm: P.fromEquirectangular(t).texture, soft: P.fromEquirectangular(tc).texture, eq: t }); } }
+  for (const z of ['desk', 'shelf', 'corner']) { envs[z] = []; for (const s of [0, 1, 2]) { if (!LMI[`env_${z}_${s}`]) continue; const im = await createImageBitmap(await LOAD.blob(`lm/env_${z}_${s}.webp`), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, f = new Float32Array(c.width * c.height * 4), k = LMI['env_' + z + '_' + s]; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4, j = ((c.height - 1 - y) * c.width + x) * 4; for (let q = 0; q < 3; q++) f[j + q] = (d[i + q] / 255) ** 3 * k; f[j + 3] = 1; } const t = new T.DataTexture(f, c.width, c.height, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; const fc = f.map((v, i) => i % 4 === 3 ? 1 : Math.min(v, s === 2 ? 9 : .75)), tc = new T.DataTexture(fc, c.width, c.height, T.RGBAFormat, T.FloatType); tc.mapping = T.EquirectangularReflectionMapping; tc.minFilter = tc.magFilter = T.LinearFilter; tc.wrapS = T.RepeatWrapping; tc.needsUpdate = true; envs[z].push({ pm: P.fromEquirectangular(t).texture, soft: P.fromEquirectangular(tc).texture, eq: t }); } }
   P.dispose();
 }
 const zone = a => a === 'C' ? 'shelf' : a === 'D' ? 'corner' : 'desk';
@@ -97,7 +85,7 @@ ${o.fur ? 'varying float vFh; varying vec3 vBase; float h13(vec3 p){p=fract(p*.1
   };
   m.customProgramCacheKey = () => 'lm' + (o.card ? 'c' : '') + (o.flat ? 1 : 0) + (o.wave ? 1 : 0) + (o.fur ? (o.den || 560) : 0) + (o.det ? 'd' : '') + (o.met ? 'm' : '');
   if (o.fur) { m.defines = { ...m.defines, FUR: 1 }; m.alphaToCoverage = true; }
-  else if (o.det) m.defines = { ...m.defines, DET: 1, ...(o.det.u.w ? { HI: 1 } : {}), ...(o.det.u.z ? { SHEEN: 1 } : {}) };
+  else if (o.det) m.defines = { ...m.defines, DET: 1, ...(o.det.d.hi ? { HI: 1 } : {}), ...(o.det.d.sh ? { SHEEN: 1 } : {}) };
   else if (o.flat && !o.met) m.defines = { ...m.defines, GRN: 1 };
   return m;
 }
@@ -140,12 +128,8 @@ const DISC = new T.ShaderMaterial({   // a disc: the printed label, and the rain
 const BLIND = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 1024; const g = c.getContext('2d'); g.clearRect(0, 0, 4, 1024); for (let y = 0; y < 1024; y += 8) { g.fillStyle = 'rgba(178,190,196,.62)'; g.fillRect(0, y, 4, 3); g.fillStyle = 'rgba(20,24,30,.55)'; g.fillRect(0, y + 3, 4, 1); } const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 16; return t; })();
 
 // ------------------------------------------------------------------ build the meshes
-const packed = await bytes('geo.json'); await loadEnv();
-const raw = await (async () => { const t = atob(new TextDecoder().decode(packed).slice(1, -1)), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); })();
-const TY = [, [Uint8Array, Int8Array], [Uint16Array], , [Uint32Array]];
-function arr(o, n, st, b, signed) { // undo the packing: byte planes, then running sums
-  const A = new TY[b][signed ? 1 : 0](n * st); for (let c = 0; c < st; c++) { let v = 0; for (let i = 0; i < n; i++) { let z = 0; for (let k = 0; k < b; k++) z |= raw[o + (k * st + c) * n + i] << (8 * k); z >>>= 0; v += z & 1 ? -((z >>> 1) + 1) : z >>> 1; A[i * st + c] = v; } } return A; }
-const SPACE = new Space(), groups = {}, piv = D.piv, hits = []; piv.chain.p = [1.390, 1.262, -2.880];   // the chain swings from its top
+mark('list');
+const SPACE = new Space(), groups = {}, piv = D.piv, hits = [], here = new Set(), hope = {}, late = (k, f) => here.has(k) ? f() : (hope[k] ||= []).push(f); piv.chain.p = [1.390, 1.262, -2.880];   // the chain swings from its top. late() runs f when that pack of shapes is in the room
 function group(n) { if (groups[n]) return groups[n]; const g = new T.Group(), p = piv[n]; g.position.set(...p.p); g.userData = { n, p: new T.Vector3(...p.p), r: p.r }; scene.add(g); return groups[n] = g; }
 const marks = [], teas = [], CARD = {}; for (const n of '12') CARD['shade' + n] = { uC0: { value: new T.Vector2() }, uC1: { value: new T.Vector2() }, uC2: { value: new T.Vector2() }, uCb: { value: new T.Vector4() } };
 const bulbs = [], rim = new T.MeshBasicMaterial({ color: 0x000000 });
@@ -173,11 +157,11 @@ function makeMat(e, dens = 0) {
   if (flat) m.vertexColors = true;
   if (['blanket', 'greenplaid', 'check', 'graylinen', 'redplaid', 'ribbon', 'keys', 'shell', 'tissue', 'paperl', 'cablek', 'leafg', 'towel', 'red', 'dark', 'grillg', 'pages2', 'packm', 'paperw', 'napk', 'derg', 'notey', 'pokep'].includes(n)) m.side = T.DoubleSide;
   const fur = { plush: .0062, plushred: .0070, plushbrown: .0085, plushblue: .0050, plushw: .0046 }[bare ? '' : n];
-  const dt = !fur && d.t && DET[n], det = dt && { t: slopes(d.t), u: new T.Vector4(0, dt.r || 0, dt.sh || 0, dt.hi || 0) };
+  const dt = !fur && d.t && DET[n], det = dt && { t: slopes(d.t), d: dt, u: new T.Vector4() };
   if (/^(car|cw\d)$/.test(e.i)) m.userData.zn = 'corner';
   if (a) lit(m, a, { flat, met: n === 'flatM', wave: n === 'mug', fur, den: n === 'plush' ? 620 : 640, det, card: CARD[e.i] });
   if (n === 'pokep') { m.defines = { ...m.defines, NOSUN: 1 }; m.roughness = .9; m.userData.ek = .12; m.envMapIntensity = .12; }   // its front looks into the room, only the steep rim of the bubble caught the sun
-  if (det) when(tex(d.t), () => { det.u.x = dt.h * dens * .25 * tex(d.t).image.width; });
+  if (det) when(tex(d.t), () => det.u.set(dt.h * dens * .25 * tex(d.t).image.width, dt.r || 0, dt.sh || 0, dt.hi || 0));   // the relief comes with the sharp picture
   return m;
 }
 const BONE = { m: { value: Array.from({ length: 6 }, () => new T.Matrix4()) }, f: { value: new T.Vector4() }, a: { value: new T.Vector3(.7, .66, .6) }, b: { value: new T.Vector2(.5, .4) }, s: { value: 0 }, g: { value: new T.Matrix3() } };   // my roommate's joints, and his face: blink, mouth, breath
@@ -202,36 +186,32 @@ function cells(g, s = .75) {   // the walls and furniture are one big mesh: in p
   const P = g.attributes.position.array, I = g.index.array, M = new Map(); for (let k = 0; k < I.length; k += 3) { const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3, q = Math.floor((P[a] + P[b] + P[c]) / 3 / s) + ',' + Math.floor((P[a + 1] + P[b + 1] + P[c + 1]) / 3 / 1.1) + ',' + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / s); (M.get(q) || M.set(q, []).get(q)).push(I[k], I[k + 1], I[k + 2]); }
   return [...M.values()].map(L => { const n = new T.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(new T.BufferAttribute(P.length / 3 > 65535 ? new Uint32Array(L) : new Uint16Array(L), 1)); const b = new T.Box3(), v = new T.Vector3(); for (const i of L) b.expandByPoint(v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); let r = 0; n.boundingBox = b; const c = b.getCenter(new T.Vector3()); for (const i of L) r = Math.max(r, c.distanceToSquared(v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]))); n.boundingSphere = new T.Sphere(c, Math.sqrt(r)); return n; });
 }
-let t9 = performance.now();
-for (const e of D.meshes) {
-  if (performance.now() - t9 > 9) { await rest(); t9 = performance.now(); }
-  const g = new T.BufferGeometry(), nv = e.nv, P = arr(e.P, nv, 3, 2), p = new Float32Array(nv * 3), o = e.i ? group(e.i).userData.p : { x: 0, y: 0, z: 0 }, off = [o.x, o.y, o.z];
-  for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = P[i * 3 + k] / 65535 * e.sp[k] + e.lo[k] - off[k];
-  g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(arr(e.N, nv, 4, 1, 1), 4, true));
-  if (e.U !== undefined) { const q = arr(e.U, nv, 2, 2), u = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { u[i * 2] = q[i * 2] / 65535 * e.us[0] + e.ul[0]; u[i * 2 + 1] = q[i * 2 + 1] / 65535 * e.us[1] + e.ul[1]; } g.setAttribute('uv', new T.BufferAttribute(u, 2)); }
-  if (e.C !== undefined) g.setAttribute('color', new T.BufferAttribute(arr(e.C, nv, 4, 1), 4, true));
-  if (e.L !== undefined) { const q = arr(e.L, nv, 5, 1), a = new Uint8Array(nv * 4), b = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) a[i * 4 + k] = q[i * 5 + k]; b[i * 4] = q[i * 5 + 3]; b[i * 4 + 1] = q[i * 5 + 4]; } g.setAttribute('l1', new T.BufferAttribute(a, 4, true)); g.setAttribute('l2', new T.BufferAttribute(b, 4, true)); }
-  if (e.B !== undefined) for (const [k, n] of [[0, 'b0'], [3, 'b1']]) { const q = arr(e.B, nv, 6, 1), a = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) a[i * 4 + c] = q[i * 6 + k + c]; g.setAttribute(n, new T.BufferAttribute(a, 4, true)); }
-  if (e.K !== undefined && g.attributes.b1) { const w = g.attributes.b1.array, a = g.attributes.l1.array, b = g.attributes.l2.array; let c = 0; const s = [0, 0, 0, 0, 0]; for (let i = 0; i < nv; i++) if (w[i * 4 + 1] > 235) { c++; for (let k = 0; k < 3; k++) s[k] += a[i * 4 + k]; s[3] += b[i * 4]; s[4] += b[i * 4 + 1]; } if (c) { BONE.a.value.set(s[0], s[1], s[2]).multiplyScalar(1 / c / 255).addScalar(.03); BONE.b.value.set(s[3], s[4]).multiplyScalar(1 / c / 255); } }   // a hand that leaves the keyboard also leaves the shadow it was in
-  if (e.T !== undefined) { const q = arr(e.T, nv, 3, 1, 1), a = new Int8Array(nv * 4); for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) a[i * 4 + c] = q[i * 3 + c]; g.setAttribute('tg', new T.BufferAttribute(a, 4, true)); }
-  if (e.K !== undefined) for (const [k, n] of [[0, 'k0'], [3, 'k1'], [6, 'k2'], [9, 'k3']]) { const q = arr(e.K, nv, 12, 1, 1), a = new Int8Array(nv * 4); for (let i = 0; i < nv; i++) for (let c = 0; c < 3; c++) a[i * 4 + c] = q[i * 12 + k + c]; g.setAttribute(n, new T.BufferAttribute(a, 4, true)); }
-  if (e.W !== undefined) g.setAttribute('uv1', new T.BufferAttribute(arr(e.W, nv, 2, 2), 2, true));
-  g.setIndex(new T.BufferAttribute(arr(e.I, e.ni, 1, e.w), 1)); g.computeBoundingSphere(); if (!(e.i && LOOSE.test(e.i))) SPACE.add(p, off, g.index.array, /^s_(?!leo|bed)/.test(e.m));
-  if (/^blcard/.test(e.i)) { const c = CARD['shade' + e.i.slice(-1)], w = g.attributes.uv1, v = [0, 1, 2, 3].map(i => [-(p[i * 3 + 2] + off[2]), p[i * 3 + 1] + off[1], w.getX(i), w.getY(i)]), y0 = Math.min(...v.map(q => q[0])), y1 = Math.max(...v.map(q => q[0])), z0 = Math.min(...v.map(q => q[1])), z1 = Math.max(...v.map(q => q[1])), at = (y, z) => v.find(q => Math.abs(q[0] - y) < .01 && Math.abs(q[1] - z) < .01), a = at(y0, z0), b = at(y1, z0), t = at(y0, z1); c.uC0.value.set(a[2], a[3]); c.uC1.value.set(b[2] - a[2], b[3] - a[3]); c.uC2.value.set(t[2] - a[2], t[3] - a[3]); c.uCb.value.set(y0, 1 / (y1 - y0), z0, 1 / (z1 - z0)); continue; }
+function build(e, raw) {   // one shape of a pack, with its material, into the room
+  const g = new T.BufferGeometry(), o = LOAD.shape(raw, e), p = o.P, nv = e.nv, off = e.i ? piv[e.i].p : [0, 0, 0], set = (n, a, k = 4, norm = true) => a && g.setAttribute(n, new T.BufferAttribute(a, k, norm)); if (e.i) for (let i = 0; i < p.length; i++) p[i] -= off[i % 3];
+  set('position', p, 3, false); set('normal', o.N); set('uv', o.U, 2, false); set('uv1', o.W, 2); set('color', o.C); set('l1', o.L1); set('l2', o.L2); set('b0', o.B0); set('b1', o.B1); set('tg', o.T); for (let k = 0; k < 4; k++) set('k' + k, o['K' + k]);
+  if (o.K0 && o.B1) { const w = o.B1, a = o.L1, b = o.L2; let c = 0; const s = [0, 0, 0, 0, 0]; for (let i = 0; i < nv; i++) if (w[i * 4 + 1] > 235) { c++; for (let k = 0; k < 3; k++) s[k] += a[i * 4 + k]; s[3] += b[i * 4]; s[4] += b[i * 4 + 1]; } if (c) { BONE.a.value.set(s[0], s[1], s[2]).multiplyScalar(1 / c / 255).addScalar(.03); BONE.b.value.set(s[3], s[4]).multiplyScalar(1 / c / 255); } }   // a hand that leaves the keyboard also leaves the shadow it was in
+  g.setIndex(new T.BufferAttribute(o.I, 1)); g.computeBoundingSphere(); const home = e.i ? group(e.i).userData.into || group(e.i) : scene, x = e.x || 0;
+  if (/^blcard/.test(e.i)) { const c = CARD['shade' + e.i.slice(-1)], w = g.attributes.uv1, v = [0, 1, 2, 3].map(i => [-(p[i * 3 + 2] + off[2]), p[i * 3 + 1] + off[1], w.getX(i), w.getY(i)]), y0 = Math.min(...v.map(q => q[0])), y1 = Math.max(...v.map(q => q[0])), z0 = Math.min(...v.map(q => q[1])), z1 = Math.max(...v.map(q => q[1])), at = (y, z) => v.find(q => Math.abs(q[0] - y) < .01 && Math.abs(q[1] - z) < .01), a = at(y0, z0), b = at(y1, z0), t = at(y0, z1); c.uC0.value.set(a[2], a[3]); c.uC1.value.set(b[2] - a[2], b[3] - a[3]); c.uC2.value.set(t[2] - a[2], t[3] - a[3]); c.uCb.value.set(y0, 1 / (y1 - y0), z0, 1 / (z1 - z0)); return; }
   const m = makeMat(e, e.U !== undefined && DET[e.m] ? density(g) : 0), fur = m.defines?.FUR; let me;
-  if (fur) { const pl = makeMat({ m: '~' + e.m, a: e.a }), b = new T.Mesh(g, pl); b.layers.set(1); (e.i ? group(e.i) : scene).add(b); me = new T.InstancedMesh(g, m, 14); const I = new T.Matrix4(); for (let i = 0; i < 14; i++) me.setMatrixAt(i, I); me.raycast = () => { }; if (e.i) { const px = new T.Mesh(g, new T.MeshBasicMaterial({ visible: false })); group(e.i).add(px); hits.push(px); } }
+  if (fur) { const pl = makeMat({ m: '~' + e.m, a: e.a }), b = new T.Mesh(g, pl); b.layers.set(1); home.add(b); me = new T.InstancedMesh(g, m, 14); const I = new T.Matrix4(); for (let i = 0; i < 14; i++) me.setMatrixAt(i, I); me.raycast = () => { }; if (e.i) { const px = new T.Mesh(g, new T.MeshBasicMaterial({ visible: false })); home.add(px); hits.push(px); } }
   else { me = new T.Mesh(g, m); if (e.i) hits.push(me); }
-  if (!e.i && !fur && e.ni > 30000 && !m.transparent) { for (const q of cells(g)) { const c = new T.Mesh(q, m); c.userData.m = e.m; c.userData.a = e.a; c.layers.enable(1); c.matrixAutoUpdate = false; scene.add(c); STAT.push(c); CUL.push({ o: c, c: q.boundingSphere.center, r: q.boundingSphere.radius }); } continue; }
+  if (!e.i && !fur && e.ni > 30000 && !m.transparent) { for (const q of cells(g)) { const c = new T.Mesh(q, m); c.userData.m = e.m; c.userData.a = e.a; c.layers.enable(1); c.matrixAutoUpdate = false; scene.add(c); STAT.push(c); CUL.push({ o: c, c: q.boundingSphere.center, r: q.boundingSphere.radius, x }); } return; }
   if (!e.i && !fur && !m.transparent && !/^(blind|clear|glass|lens)$/.test(e.m)) { g.computeBoundingBox(); STAT.push(me); }
   if (/^s_leo_sit(hair|eye|chain)|^s_leo_slphair/.test(e.m)) me.raycast = () => { };
-  if (!e.i) me.matrixAutoUpdate = false; CUL.push({ o: me, c: g.boundingSphere.center, r: g.boundingSphere.radius, g: e.i ? group(e.i) : null, f: fur ? (m.userData.sh ||= { value: 13 }) : null }); if (e.B !== undefined) g.boundingSphere.radius += .45;   // he moves: without this his eyes vanish when you come close
+  if (!e.i) me.matrixAutoUpdate = false; CUL.push({ o: me, c: g.boundingSphere.center, r: g.boundingSphere.radius, g: e.i ? group(e.i) : null, f: fur ? (m.userData.sh ||= { value: 13 }) : null, x }); if (e.B !== undefined) g.boundingSphere.radius += .45;   // he moves: without this his eyes vanish when you come close
   me.userData.m = e.m; me.userData.a = e.a; if (!fur && !m.transparent && e.m !== 'mwin') me.layers.enable(1); if (m.transparent) me.renderOrder = e.m === 'pane' ? 5 : 3;
-  (e.i ? group(e.i) : scene).add(me);
+  home.add(me);
   if (e.m === 'glass' || e.m === 'pane' || e.m === 'clear' || e.m === 'dome') me.raycast = e.m === 'pane' ? me.raycast : () => { };
 }
-VIEW.uniforms.n.value = tex('v_night.webp'); VIEW.uniforms.d.value = tex('v_dusk.webp'); VIEW.uniforms.y.value = tex('v_day.webp'); for (const k of 'ndy') VIEW.uniforms[k].value.wrapS = VIEW.uniforms[k].value.wrapT = T.MirroredRepeatWrapping;
+for (const e of D.meshes) if (e.i) group(e.i);   // the places of all things are there from the start, some stay empty for a moment
+async function bring(k) {   // a whole pack
+  const raw = await LOAD.unpack(`geo/${k}.bin`); let t = performance.now(); for (const e of D.meshes) if (e.k === k) { build(e, raw); if (performance.now() - t > 9) { await rest(); t = performance.now(); } } here.add(k); for (const f of hope[k] || []) f();
+}
+const envy = loadEnv(); for (const k of NOW) await bring(k); await envy;
+mark('things built');
 const VS = 1.26, view = new T.Mesh(new T.PlaneGeometry(34 * VS, 12.75 * VS * 2.2), VIEW); { const u = view.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2 - .5, u.getY(i) * 2.2 - .6); } view.rotation.y = Math.PI / 2; view.position.set(-20, 1.64, -10); scene.add(view);
-const VIEW2 = VIEW.clone(); { const u = VIEW2.uniforms; for (const k of ['k', 'dy', 'e', 't']) u[k] = VIEW.uniforms[k]; u.wz.value = new T.Vector2(-6, -3.2); u.mo.value = new T.Vector4(-9, -9, 0, 1); for (const [k, f] of [['n', 'v_night'], ['d', 'v_dusk'], ['y', 'v_day']]) u[k].value = tex(f + '.webp'); }
+const VIEW2 = VIEW.clone(); VIEW.uniforms.n.value = tex('v_night.webp'); VIEW.uniforms.d.value = tex('v_dusk.webp'); VIEW.uniforms.y.value = tex('v_day.webp'); for (const k of 'ndy') VIEW.uniforms[k].value.wrapS = VIEW.uniforms[k].value.wrapT = T.MirroredRepeatWrapping;
+{ const u = VIEW2.uniforms; for (const k of ['k', 'dy', 'e', 't']) u[k] = VIEW.uniforms[k]; u.wz.value = new T.Vector2(-6, -3.2); u.mo.value = new T.Vector4(-9, -9, 0, 1); for (const [k, f] of [['n', 'v_night'], ['d', 'v_dusk'], ['y', 'v_day']]) u[k].value = tex(f + '.webp'); }
 const view2 = new T.Mesh(view.geometry, VIEW2); view2.rotation.y = Math.PI / 2; view2.position.set(-20, 1.64, -4); scene.add(view2);
 const lampHit = new T.Mesh(new T.SphereGeometry(.055), new T.MeshBasicMaterial({ visible: false })); lampHit.position.y = -.12; group('chain').add(lampHit); hits.push(lampHit);
 const flash = new Extra(0xffffff, 6), cold = new Extra(0xffd793, 1.7), cold2 = new Extra(0xffd9a8, 1.2), spot = new Extra(0xffd9a0, 1.9, .55), bead = new T.Mesh(new T.SphereGeometry(.017, 16, 12), new T.MeshBasicMaterial({ color: 0x1a1a1c }));
@@ -262,7 +242,7 @@ const steam = (at, w = .13, h = .24) => { const m = steamMat.clone(); Object.ass
 const steamScent = steam(B(3.0, 3.592, 1.25)), steamMug = steam(B(.432, 2.700, .838), .13, .22), steamPot = steam(B(.140, 2.740, 1.02), .15, .26); steamMug.uniforms.a.value = .8;
 
 // ------------------------------------------------------------------ what is too small to see is not drawn, and far fur gets fewer layers
-function cull(eye, k, px) { for (const c of CUL) { cc.copy(c.c); if (c.g) cc.applyMatrix4(c.g.matrixWorld); const z = 2 * c.r * k / Math.max(.02, cc.distanceTo(eye) - c.r); c.o.visible = z > px; if (c.f) { const n = z > 620 ? 14 : z > 300 ? 11 : z > 130 ? 8 : 5; c.o.count = n; c.f.value = n - 1; } } }
+function cull(eye, k, px) { for (const c of CUL) { cc.copy(c.c); if (c.g) cc.applyMatrix4(c.g.matrixWorld); const z = 2 * c.r * k / Math.max(.02, cc.distanceTo(eye) - c.r); c.o.visible = !c.x && z > px; if (c.f) { const n = z > 620 ? 14 : z > 300 ? 11 : z > 130 ? 8 : 5; c.o.count = n; c.f.value = n - 1; } } }
 
 // ------------------------------------------------------------------ the room, mirrored in the two windows
 const MX = -.187, RT = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), vc = new T.PerspectiveCamera(); vc.layers.set(1); GLASS.uniforms.rt.value = RT.texture;
@@ -510,12 +490,12 @@ function tour(dt) {
 $('#come').addEventListener('click', enter); $('#sea').addEventListener('click', enter);
 
 // ------------------------------------------------------------------ frame
-let T0 = 0; { SPACE.done(); for (const n of '12') groups['blcard' + n] && (groups['blcard' + n].visible = false); snd.box = groups.lcd.userData.p; }
+let T0 = 0; { SPACE.load(await LOAD.unpack('geo/floor.bin')); for (const n of '12') groups['blcard' + n] && (groups['blcard' + n].visible = false); snd.box = groups.lcd.userData.p; }
 DAY = new Day({ R, scene, U, VIEW, snow, rain, open: openness, quiet: LITE }); scr.at = () => DAY.now();
-const TOY = toys({ stick, SPACE, DAY, R, T, B, S, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, grade, U, scr, D, LMI, lit, keyDown, each, swing, kick, $, calm, I, pass: p => PIC.passes.push(p), Extra });
+const TOY = toys({ stick, SPACE, DAY, R, T, B, S, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, grade, U, scr, D, LMI, lit, keyDown, each, swing, kick, $, calm, I, pass: p => PIC.passes.push(p), Extra, late });
 function copy(n) { const s = groups[n], g = new T.Group(); g.userData = { ...s.userData }; for (const o of s.children) { const m = makeMat({ m: o.userData.m, a: o.userData.a }), c = new T.Mesh(o.geometry, m); c.userData = { ...o.userData }; c.layers.mask = o.layers.mask; g.add(c); } g.visible = false; scene.add(g); return g; }
 for (const n of ['mag1', 'mag2', 'mag3', 'mag4', 'mag5']) if (groups[n] && groups.fdoorT) { groups.fdoorT.updateMatrixWorld(true); groups.fdoorT.attach(groups[n]); }
-DECK = deck({ T, S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex }); Object.assign(ACT, DECK.acts);
+DECK = deck({ T, S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex, kid: LOAD.kid }); Object.assign(ACT, DECK.acts);
 const mates = { scene, U, B, S, DAY, BONE, groups, group, snd, cam, bubble, hint, find, calm, scr, once, HANG: { p: [.065, -.120, .576], r: [0, 1.5708, 0] } }; LEO = roomie(mates); LEO.me && (LEO.me.screen = leoScreens(scr));
 snd.changed = () => scr.lcd(snd); snd.say = k => hint({ nomusic: 'the music can’t get in here. it plays on the real site', noradio: 'nothing on this frequency tonight. try the next one' }[k], 6);
 GOAL = goal({ S, scr, snd, find, hint, LEO, groups, hit }); FONE = phone({ S, groups, cam, snd, find, ease, scr, B, calm }); FILM = film({ S, groups, snd, find, hint, U, DAY, canvas, hits, ui }); ACT.camera = ['take pictures', () => FILM.open()];
@@ -574,11 +554,29 @@ function adapt(raw, t) {
 const reader = $('#reader'); function loop(t) { requestAnimationFrame(loop); if (document.hidden || document.body.classList.contains('text') || LITE && reader.classList.contains('on')) { last = t; return; } const raw = (t - last) / 1000 || .016, dt = Math.min(S.mode === 'tour' ? .16 : .06, raw); last = t; try { step(dt); } catch (e) { if (!loop.told) { loop.told = 1; console.error(e); } TOY.leave(); if (S.mode !== 'stop' && S.entered) go('home'); } if (S.mode === 'intro') return; draw(); if (S.mode !== 'tour') adapt(raw, t); }
 
 weather().then(w => { if (!w) return; snow.uniforms.a.value = w.a.snow; rain.uniforms.a.value = w.a.rain; scr.wx = w; scr.redo(); DAY.weather(w.a); $('#wx').textContent = `${w.a.f}°F ${w.a.word}`; S.wx = w; });
-ink.font(await (await fetch('font/derin-hand.json')).json()); if (S.touch) $('#come span').textContent = 'tap to come in anyway'; DAY.light(); DAY.level(); DAY.step(0); setEnv(); size(); { const x = R.getContext().getExtension('WEBGL_debug_renderer_info'), n = x ? R.getContext().getParameter(x.UNMASKED_RENDERER_WEBGL) : '', strong = /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M\d/.test(n); PIC.scale = Math.min(1, Math.sqrt((strong ? 2.9e6 : TINY ? .6e6 : LITE ? 1.15e6 : 1.55e6) / (PIC.W * PIC.H))); PIC.fit(); } lamp(false, true); each('fairy', o => o.material.color.setScalar(.03)); scr.list([], found); group('brew').scale.y = .35; document.body.dataset.at = 'intro'; ui();
-await new Promise(r => { const w = () => jobsOpen < 1 ? r() : setTimeout(w, 40); setTimeout(r, 45000); w(); });
-{ const all = [...Object.values(texs), ...Object.values(LM).flatMap(o => Object.values(o)).filter(t => t !== black && t !== flatd)]; let n = 0; for (const t of all) { if (t.image && (t.image.close || t.image.src)) R.initTexture(t); I.progress(.93 + .05 * ++n / all.length); await rest(); } }
-wtex.needsUpdate = true; addEventListener('resize', () => { if (S.mode === 'intro') wtex.needsUpdate = true; }); step(.016); try { await R.compileAsync(scene, cam); } catch { }
-{ const all = CUL.map(c => c.o), n = 14; for (const o of all) { o.visible = false; o.frustumCulled = false; } for (let i = 0; i < all.length; i += n) { const b = all.slice(i, i + n); for (const o of b) o.visible = true; R.setRenderTarget(PIC.main); R.render(scene, cam); for (const o of b) o.visible = false; I.progress(.98 + .015 * i / all.length); await rest(); } for (const o of all) { o.visible = true; o.frustumCulled = true; } R.setRenderTarget(null); }   // everything is shown to the graphics chip once, a few things at a time, so nothing stutters later
-  step(.016); draw(); await rest(); draw(); I.progress(1); await I.full(); document.body.classList.add('ready'); I.ready(); if (LITE) setTimeout(() => boots(0), 20000);
-window.room = { FLY, uvAt(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, cam); const i = ray.intersectObjects([...STAT, ...hits], false)[0]; return i && [i.object.userData.m, i.object.material.map?.image?.currentSrc || i.object.material.map?.name || '', i.uv && [i.uv.x, i.uv.y], i.face && i.face.normal.dot(ray.ray.direction) < 0]; }, scan(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, cam); const r = []; for (const [k, L] of [['stat', STAT], ['hits', hits]]) for (const o of L) for (const i of ray.intersectObject(o, false)) r.push([k, o.userData.m, o.userData.a, o.parent?.userData?.n, +i.distance.toFixed(3)]); return r.sort((a, b) => a[4] - b[4]).slice(0, 6); }, BL, blind, mate, door, door2, view2, go, lamp, step, draw, S, STOPS, scene, cam, R, U, grade, PIC, Extra, ACT, pick, openOS, party, DECK, VIEW, groups, snd, enter, TOY, ink, I, OS, LAP, held, cur, DAY, LEO, GOAL, FONE, FILM, VID, SPACE, scr, air, Sun, BONE, setEnv };
+ink.font(await LOAD.json('font/derin-hand.json')); if (S.touch) $('#come span').textContent = 'tap to come in anyway'; DAY.light(); DAY.level(); DAY.step(0); setEnv(); size(); { const x = R.getContext().getExtension('WEBGL_debug_renderer_info'), n = x ? R.getContext().getParameter(x.UNMASKED_RENDERER_WEBGL) : '', strong = /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M\d/.test(n); PIC.scale = Math.min(1, Math.sqrt((strong ? 2.9e6 : TINY ? .6e6 : LITE ? 1.15e6 : 1.55e6) / (PIC.W * PIC.H))); PIC.fit(); } lamp(false, true); each('fairy', o => o.material.color.setScalar(.03)); scr.list([], found); group('brew').scale.y = .35; document.body.dataset.at = 'intro'; ui();
+mark('toys ready');
+await LOAD.ready(); I.progress(.93);
+mark('pictures in');
+// ---- everything is shown to the graphics chip once before it is needed, a few things at a time, so nothing stutters later. first what you see when you come in
+const eye = new T.PerspectiveCamera(170, 1, .01, 90), spotRT = new T.WebGLRenderTarget(32, 32, { type: T.HalfFloatType, samples: 4, depthBuffer: true }); eye.layers.set(5); eye.position.set(1.6, 1.2, -2.8);
+async function warm(L, n, tell) {
+  const some = L.map(c => c.o || c); try { await Promise.race([R.compileAsync({ traverse: f => some.forEach(f), traverseVisible() { } }, cam, scene), LOAD.wait(9000)]); } catch (e) { console.warn(e.message); } tell?.(.6);
+  for (let i = 0; i < some.length; i += n) {
+    const b = some.slice(i, i + n), was = []; for (const o of b) { o.layers.enable(5); was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; for (let p = o.parent; p; p = p.parent) if (!p.visible) { was.push([p, false, p.frustumCulled]); p.visible = true; } }
+    const bg = scene.background, to = R.getRenderTarget(); scene.background = null; R.setRenderTarget(spotRT); R.render(scene, eye); R.setRenderTarget(to); scene.background = bg; for (const [o, v, f] of was.reverse()) { o.visible = v; o.frustumCulled = f; } for (const o of b) o.layers.disable(5); for (const c of L.slice(i, i + n)) if (c.o) c.x = 0; tell?.(.6 + .4 * Math.min(1, (i + n) / some.length)); await (S.mode === 'intro' ? rest() : LOAD.wait(S.mode === 'tour' ? 60 : 24));
+  }
+}
+wtex.needsUpdate = true; addEventListener('resize', () => { if (S.mode === 'intro') wtex.needsUpdate = true; }); step(.016);
+{ const known = new Set(CUL.map(c => c.o)), rest = []; scene.traverse(o => { if ((o.isMesh || o.isPoints) && !known.has(o) && o.visible && o.material.visible !== false) rest.push(o); }); await warm([...CUL.filter(c => !c.x), ...rest], 24, k => I.progress(.93 + .06 * k)); }
+mark('compiled');
+step(.016); draw(); await rest(); draw(); I.progress(1);
+async function after() {   // the visitor reads, or is already inside
+  const sharp = LOAD.background(); await warm(CUL.filter(c => c.x && !c.late), 6); mark('rest shown');
+  for (const k of LATER) try { const n = CUL.length; await bring(k); const L = CUL.slice(n); for (const c of L) c.x = 1; setEnv(); await warm(L, 3); if (LEO.me) LEO.me.k = 0; DAY.dirty = Math.max(DAY.dirty, 2); mark('pack ' + k); } catch (e) { console.warn(k, e.message); }
+  await sharp; DAY.dirty = Math.max(DAY.dirty, 2); mark('all here'); window.tidy?.(); if (LITE) setTimeout(() => boots(0), 15000);
+}
+let all; if (window.__still) { all = after(); await all; draw(); }
+await I.full(); document.body.classList.add('ready'); mark('ready'); I.ready(); all ??= after().catch(e => console.warn(e.message));
+window.room = { all, LOAD, CUL, FLY, uvAt(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, cam); const i = ray.intersectObjects([...STAT, ...hits], false)[0]; return i && [i.object.userData.m, i.object.material.map?.image?.currentSrc || i.object.material.map?.name || '', i.uv && [i.uv.x, i.uv.y], i.face && i.face.normal.dot(ray.ray.direction) < 0]; }, scan(x, y) { ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(ndc, cam); const r = []; for (const [k, L] of [['stat', STAT], ['hits', hits]]) for (const o of L) for (const i of ray.intersectObject(o, false)) r.push([k, o.userData.m, o.userData.a, o.parent?.userData?.n, +i.distance.toFixed(3)]); return r.sort((a, b) => a[4] - b[4]).slice(0, 6); }, BL, blind, mate, door, door2, view2, go, lamp, step, draw, S, STOPS, scene, cam, R, U, grade, PIC, Extra, ACT, pick, openOS, party, DECK, VIEW, groups, snd, enter, TOY, ink, I, OS, LAP, held, cur, DAY, LEO, GOAL, FONE, FILM, VID, SPACE, scr, air, Sun, BONE, setEnv };
 if (!window.__still) requestAnimationFrame(loop);

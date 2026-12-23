@@ -26,6 +26,7 @@ export class Space {
   constructor() { this.walk = new Map2(.02, .16, 1.62); this.car = new Map2(.01, .0135, .060); }
   add(p, off, I, heap) {   // a heap of clothes is only a skin: it fills everything under it
     const top = heap ? .55 : .060; const t = new Array(9); for (let k = 0; k < I.length; k += 3) { let lo = 9, hi = -9; for (let c = 0; c < 3; c++) { const i = I[k + c] * 3, h = p[i + 1] + off[1]; t[c * 3] = p[i] + off[0]; t[c * 3 + 1] = -(p[i + 2] + off[2]); t[c * 3 + 2] = h; if (h < lo) lo = h; if (h > hi) hi = h; } if (lo < 1.62 && hi > .16) this.walk.tri(t); if (lo < top && hi > .0135) { if (heap) for (let c = 2; c < 9; c += 3) t[c] = Math.max(.02, Math.min(.05, t[c])); this.car.tri(t); } } }
+  load(b) { let o = 0; for (const M of [this.walk, this.car]) { for (let i = 0; i < M.m.length; i++) M.m[i] = b[o + (i >> 3)] >> (i & 7) & 1; o += Math.ceil(M.m.length / 8); } this.done(); }   // the same map, worked out while the site was built
   done() { this.walk.done(2.1, 2.42); this.car.done(2.08, 2.42); }
 }
 export const LOOSE = /^(car|cw\d|glass|sash|shade\d|pull\d|blcard\d|cass|leos|chain|lphones|phone|note\d)$/;   // things that are not in anybody's way
