@@ -57,3 +57,4 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:
 body:has(#album.on) #hint{opacity:0}
 @media(max-width:760px){#album{flex-wrap:wrap;width:calc(100vw - 28px);padding:16px 18px}#album div{width:100%;padding:0}#album h3{white-space:normal}#album .pill{height:36px;padding:0 13px;font-size:14px}}
 @media(max-width:760px){#come{font-size:29px;gap:10px}#come svg{width:52px}#note{font-size:26px}#hint{font-size:25px}}
+.ix #hint,.ix #drift{opacity:0!important}
