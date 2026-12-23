@@ -44,15 +44,21 @@ export const LIGHT = `
   vec3 irrL;
   { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite;
   #ifdef FUR
-    irrL=(mL+mS+mN+uSc*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh);
+    irrL=(mL+mS+mN+uSc*.50*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh);
   #else
     vec3 gW=inverseTransformDirection(nG,viewMatrix), pW=inverseTransformDirection(normal,viewMatrix), V=inverseTransformDirection(geometryViewDir,viewMatrix);
     #if defined(DET) || defined(GRN)
       float al=dot(gW,pW); vec3 tl=(texture2D(tDir,vLightMapUv).rgb-.5)*4.4, sd=normalize(vec3(.755,.875,-3.054)-vWp), nd=normalize(vec3(-.6,1.35,vWp.z<-3.25?-4.40:-1.94)-vWp);
       mL*=clamp(al+dot(pW-gW*al,tl),.12,2.6); mS*=clamp(1.+.9*(dot(pW,sd)-dot(gW,sd))/max(dot(gW,sd),.3),.2,2.); mN*=clamp(1.+.8*(dot(pW,nd)-dot(gW,nd))/max(dot(gW,nd),.3),.2,2.);
     #endif
+    #ifdef NOSUN
+      mN=min(mN,uNite*uOn.z*.026);
+    #endif
     irrL=mL+mS+mN+extra(vWp,pW);
-    float nv=abs(dot(pW,V))+1e-4, sv=sunVis(vWp,pW);
+    float nv=abs(dot(pW,V))+1e-4, sv=0.;
+    #ifndef NOSUN
+      sv=sunVis(vWp,pW);
+    #endif
     if(sv>0.){ irrL+=uSc*sv; vec3 Hs=normalize(uSd.xyz+V); float a=max(material.roughness*material.roughness,.03), aa=a*a, nh=max(dot(pW,Hs),0.), dd=nh*nh*(aa-1.)+1.; vec3 Fs=material.specularColor+(material.specularF90-material.specularColor)*pow(1.-max(dot(V,Hs),0.),5.); reflectedLight.directSpecular+=min(Fs*(aa/(dd*dd)*.25/max(max(dot(V,Hs),0.),.2)),vec3(6.))*uSc*sv; }
     if(uOn.x>.01){   // the lamp's own shine, stretched along the shade
       vec3 Rv=reflect(-V,pW), a0=vec3(1.362,1.23,-2.94)-vWp; float t0=clamp((dot(Rv,a0)*Rv.y-a0.y)/(.30*max(1.-Rv.y*Rv.y,.02)),0.,1.); vec3 Lc=a0+vec3(0.,.30*t0,0.), ce=dot(Lc,Rv)*Rv-Lc; Lc+=ce*clamp(.105*inversesqrt(max(dot(ce,ce),1e-6)),0.,1.);

@@ -164,11 +164,12 @@ function makeMat(e, dens = 0) {
   if (d.t) { const t = tex(d.t); m.map = t; if (n === 'oak') m.color.setRGB(.98, 1.05, 1.24); if (n === 'oakdesk') m.color.setRGB(1, 1.02, 1.10); }
   if (/^(car|cw\d)$/.test(e.i) || n === 'notes') m.side = T.DoubleSide; if (d.a === 'mask') { m.alphaTest = .45; m.alphaToCoverage = true; m.side = T.DoubleSide; }
   if (flat) m.vertexColors = true;
-  if (['blanket', 'greenplaid', 'check', 'graylinen', 'redplaid', 'ribbon', 'keys', 'shell', 'tissue', 'paperl', 'cablek', 'leafg', 'towel', 'red', 'dark', 'grillg', 'pages2', 'packm', 'paperw', 'napk', 'derg', 'notey'].includes(n)) m.side = T.DoubleSide;
+  if (['blanket', 'greenplaid', 'check', 'graylinen', 'redplaid', 'ribbon', 'keys', 'shell', 'tissue', 'paperl', 'cablek', 'leafg', 'towel', 'red', 'dark', 'grillg', 'pages2', 'packm', 'paperw', 'napk', 'derg', 'notey', 'pokep'].includes(n)) m.side = T.DoubleSide;
   const fur = { plush: .0062, plushred: .0070, plushbrown: .0085, plushblue: .0050, plushw: .0046 }[bare ? '' : n];
   const dt = !fur && d.t && DET[n], det = dt && { t: slopes(d.t), u: new T.Vector4(0, dt.r || 0, dt.sh || 0, dt.hi || 0) };
   if (/^(car|cw\d)$/.test(e.i)) m.userData.zn = 'corner';
   if (a) lit(m, a, { flat, met: n === 'flatM', wave: n === 'mug', fur, den: n === 'plush' ? 620 : 640, det, card: CARD[e.i] });
+  if (n === 'pokep') { m.defines = { ...m.defines, NOSUN: 1 }; m.roughness = .9; m.userData.ek = .12; m.envMapIntensity = .12; }   // its front looks into the room, only the steep rim of the bubble caught the sun
   if (det) when(tex(d.t), () => { det.u.x = dt.h * dens * .25 * tex(d.t).image.width; });
   return m;
 }
@@ -266,12 +267,12 @@ const STOPS = {
   home: stop([1.56, .98, 1.62], [.66, 2.74, .99], 48, [-.30, .34], [-.20, .14], { hf: 77, ex: 1.12, wb: .46, tall: { p: B(1.02, .92, 1.52), t: B(.80, 2.90, 1.02), f: 60, yaw: [-.42, .42] } }),
   laptop: { p: SC.clone().addScaledVector(SN, .43), t: SC.clone(), f: 32, yaw: [-.2, .2], pit: [-.12, .12] },
   desk: stop([.74, 1.76, 1.50], [.68, 3.02, .85], 46, [-.42, .42], [-.2, .16], { hf: 58, wb: .42 }),
-  shelf: stop([1.22, 2.02, 1.18], [-.06, 1.99, .74], 42, [-.42, .42], [-.2, .2], { hf: 58, ex: 1.42, dx: 1.7, wb: .62 }),
+  shelf: stop([1.22, 2.02, 1.18], [-.06, 1.99, .74], 42, [-.42, .42], [-.2, .2], { hf: 58, ex: 1.42, dx: 1.4, wb: .62 }),
   photo: stop([.62, 1.56, 1.11], [-.11, 1.49, 1.03], 34, [-.35, .35], undefined, { ex: 1.6, dx: 2.5, wb: .62 }),
   drawing: stop([.36, 2.10, 1.12], [-.03, 2.030, .950], 25, [-.2, .2], [-.1, .1], { ex: 1.5, wb: .6, hf: 30 }),
   music: stop([.31, 2.86, 1.22], [.268, 3.10, .84], 50, [-.3, .3], [-.12, .12], { ex: 1.4, wb: .42, hf: 52 }),
   keys: stop([.92, 1.70, 1.02], [.36, 1.72, .22], 38, [-.25, .25], [-.12, .15], { ex: 1.7, wb: .7, hf: 50 }),
-  corner: stop([1.62, 1.86, 1.30], [3.16, 2.96, .72], 52, [-.40, .35], [-.2, .2], { hf: 68, ex: 2.1, wb: 1 }),
+  corner: stop([1.45, 1.95, 1.36], [3.16, 2.92, .97], 56, [-.40, .35], [-.2, .2], { hf: 72, ex: 2.1, wb: 1 }),
   window: stop([1.12, 1.80, 1.46], [-1.2, 1.94, 1.28], 48, [-.30, .30], [-.10, .14], { ex: 1.25, dx: .8, wb: .5 }),
   lamp: stop([1.02, 1.92, 1.16], [1.36, 2.92, .92], 38, [-.5, .5], undefined, { wb: .25 }),
   drawer: stop([.27, 2.00, 1.03], [.235, 2.375, .47], 44, [-.25, .25], [-.12, .16], { ex: 1.35, wb: .5, hf: 52 }),
