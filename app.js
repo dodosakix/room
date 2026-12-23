@@ -214,7 +214,7 @@ for (const e of D.meshes) {
   if (!e.i && !fur && e.ni > 30000 && !m.transparent) { for (const q of cells(g)) { const c = new T.Mesh(q, m); c.userData.m = e.m; c.userData.a = e.a; c.layers.enable(1); c.matrixAutoUpdate = false; scene.add(c); STAT.push(c); CUL.push({ o: c, c: q.boundingSphere.center, r: q.boundingSphere.radius }); } continue; }
   if (!e.i && !fur && !m.transparent && !/^(blind|clear|glass|lens)$/.test(e.m)) { g.computeBoundingBox(); STAT.push(me); }
   if (/^s_leo_sit(hair|eye|chain)|^s_leo_slphair/.test(e.m)) me.raycast = () => { };
-  if (!e.i) me.matrixAutoUpdate = false; CUL.push({ o: me, c: g.boundingSphere.center, r: g.boundingSphere.radius, g: e.i ? group(e.i) : null, f: fur ? (m.userData.sh ||= { value: 13 }) : null });
+  if (!e.i) me.matrixAutoUpdate = false; CUL.push({ o: me, c: g.boundingSphere.center, r: g.boundingSphere.radius, g: e.i ? group(e.i) : null, f: fur ? (m.userData.sh ||= { value: 13 }) : null }); if (e.B !== undefined) g.boundingSphere.radius += .45;   // he moves: without this his eyes vanish when you come close
   me.userData.m = e.m; me.userData.a = e.a; if (!fur && !m.transparent && e.m !== 'mwin') me.layers.enable(1); if (m.transparent) me.renderOrder = e.m === 'pane' ? 5 : 3;
   (e.i ? group(e.i) : scene).add(me);
   if (e.m === 'glass' || e.m === 'pane' || e.m === 'clear' || e.m === 'dome') me.raycast = e.m === 'pane' ? me.raycast : () => { };
