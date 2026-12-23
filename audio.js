@@ -118,7 +118,7 @@ export class Sound {
   play(on = !this.playing) {
     if (!this.ctx) return; const t = this.ctx.currentTime, tk = this.token = (this.token || 0) + 1; this.playing = on; this.tone(); this.bus.gain.cancelScheduledValues(t); this.bus.gain.setTargetAtTime(on ? .95 : 0, t, on ? .03 : .06);
     if (!on) { this.halt(); this.loop('hiss', false, { fade: .3 }); this.loop('static', false, { fade: .2 }); this.title = ''; this.changed(); return; }
-    this.t0 = t; this.kind === 'radio' ? this.tune(this.station) : this.album(tk);
+    this.t0 = t; if (this.kind !== 'tape') this.loop('hiss', false, { fade: .3 }); if (this.kind !== 'radio') this.loop('static', false, { fade: .2 }); this.kind === 'radio' ? this.tune(this.station) : this.album(tk);
   }
   async album(tk) {
     const i = this.track, tape = i < 9; if (tape) this.loop('hiss', true, { p: .55, at: this.box }); this.title = ''; this.changed(); let l = null; try { l = await songs(i); } catch { } if (tk !== this.token) return; if (!l?.length) { this.say('nomusic'); this.title = 'no signal'; this.changed(); return; }
