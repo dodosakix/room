@@ -82,6 +82,12 @@ export const SOFT = `
 #if defined( RE_IndirectDiffuse )
   vec3 irrL, sunL, nQ=geometryNormal;
   { vec3 wo=inverseTransformDirection(normal,viewMatrix), mL=cub(vL1)*uS.x*uOn.x;
+  #ifdef FACE
+    vec3 wf=wo; { vec2 ux=dFdx(vMapUv), uy=dFdy(vMapUv); float k=1.-smoothstep(1.6,3.6,sqrt(max(dot(ux,ux),dot(uy,uy)))*2048.);   // up close the pores are little dents
+      if(k>0.){ float h=sampledDiffuseColor.a; vec2 dh=vec2(texture2D(map,vMapUv+ux).a-h,texture2D(map,vMapUv+uy).a-h)*1.05e-4*k; vec3 Px=dFdx(vWp), Py=dFdy(vWp), r1=cross(Py,wo), r2=cross(wo,Px); float de=dot(Px,r1); wf=normalize(abs(de)*wo-sign(de)*(dh.x*r1+dh.y*r2)); nQ=normalize((viewMatrix*vec4(wf,0.)).xyz); } }
+  #else
+    #define wf wo
+  #endif
   #ifdef HAIR
     wo*=faceDirection; nQ*=faceDirection;   // both sides of a lock look outwards
   #endif
@@ -110,19 +116,35 @@ export const SOFT = `
   #endif
   #ifdef HAIR
     irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.82)*mix(2.1,1.08,uOn.x);
-    { vec3 th=normalize(vTg), vd=normalize(cameraPosition-vWp); float lk=floor(vMapUv.x*340.), sh=(fract(lk*.61803)-.5+.35*(fract(lk*.1373)-.5))*(1.-.85*smoothstep(.25,1.3,fwidth(vMapUv.x*340.)));   // light runs along the hair, a little shifted from strand to strand
-      vec3 t1=normalize(th+wo*(.10+.40*sh)), t2=normalize(th-wo*(.16-.34*sh)); float up=smoothstep(.0,.5,1.-vMapUv.y)*(.35+1.3*fract(lk*.7548));
+    { vec3 th=normalize(vTg), vd=normalize(cameraPosition-vWp); float lk=floor(vMapUv.x*340.), sh=.72*(fract(lk*.61803)-.5+.35*(fract(lk*.1373)-.5))*(1.-.85*smoothstep(.25,1.3,fwidth(vMapUv.x*340.)));   // light runs along the hair, a little shifted from strand to strand
+      vec3 t1=normalize(th+wo*(.10+.40*sh)), t2=normalize(th-wo*(.16-.34*sh)); float up=smoothstep(.0,.5,1.-vMapUv.y)*(.62+.76*fract(lk*.7548));
       #define KK(L) { vec3 h=normalize(L+vd); float a=dot(t1,h), b=dot(t2,h); kk=vec3(.082,.080,.078)*pow(max(1.-a*a,0.),34.)+vec3(.040,.030,.024)*pow(max(1.-b*b,0.),9.); }
       vec3 kk, sp; KK(normalize(vec3(1.362,1.34,-2.94)-vWp)) sp=mL*kk; KK(normalize(vec3(.80,1.046,-3.349)-vWp)) sp+=cub(vec3(vL2.x))*uS.y*uOn.y*uTint*kk; KK(normalize(vec3(-.05,1.45,-4.10)-vWp)) sp+=(cub(vec3(vL2.y))*uS.z*uOn.z*uNite+extra(vWp,wo)+sunL*.22)*kk;
-      reflectedLight.directSpecular+=sp*up*mix(.80,.46,uOn.x); hMax=.03+.35*dot(irrL,vec3(.33)); }   // dark hair never flashes
+      KK(normalize(wo+vec3(0.,.7,0.))) sp+=irrL*vec3(.68,.56,.46)*(1.-smoothstep(.12,.75,dot(irrL,vec3(.33))))*kk;   // the room around him, so the dark side keeps its strands
+      reflectedLight.directSpecular+=sp*up*mix(.80,.40,uOn.x); hMax=.03+.35*dot(irrL,vec3(.33)); }   // dark hair never flashes
   #endif
   #ifdef EYES
-    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),mix(.94,.80,uOn.x))*mix(vec3(1.15,1.,.90)*2.05,vec3(1.10,1.,.95)*1.12,uOn.x)*(1.-.40*smoothstep(-.12,.24,vEy.y/.0105))*(1.-.72*smoothstep(.12,.30,vEy.y/.0105))*(1.-.42*smoothstep(.45,.90,abs(vEy.x)/.0105));   // the lid and its lashes shade the ball
-    { vec3 rf=reflect(-normalize(cameraPosition-vWp),wo); float g=pow(max(dot(rf,normalize(vec3(-.05,1.72,-4.25)-vWp)),0.),900.)+pow(max(dot(rf,normalize(vec3(1.362,1.42,-2.94)-vWp)),0.),1400.)*uOn.x; reflectedLight.directSpecular+=vec3(1.,.98,.94)*g*min(3.2*dot(irrL,vec3(.33))+.02,.9); }   // one small glint each
+    { vec3 hd=ax(vEy,.99027,.13914); float x=vSd*hd.x*100., z=hd.y*1000., x2=x*x, U=mix(3.077-.289*x-4.034*x2-.110*x2*x+.847*x2*x2,2.462-.185*x-3.587*x2-.131*x2*x+.803*x2*x2,uJoy), L=mix(-5.175+.422*x+2.693*x2-.051*x2*x-.238*x2*x2,-4.232+.279*x+2.072*x2-.035*x2*x-.204*x2*x2,uJoy), g=U-L; U-=uF.x*.85*g; L+=uF.x*.15*g; float du=U-z, dl=z-L;   // where the lids stand right now, in millimetres. they and the lashes shade the ball
+      float sh=mix(.20,1.,smoothstep(-.3,4.4,du))*mix(.62,1.,smoothstep(-.1,1.5,dl))*mix(.55,1.,smoothstep(.2,3.2,du+dl)); irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),mix(.90,.62,uOn.x))*mix(vec3(1.10,1.,.93)*2.05,vec3(1.05,1.,.95)*.90,uOn.x)*mix(vec3(sh),pow(vec3(sh),vec3(.80,1.05,1.15)),.7);
+      vec3 V=normalize(cameraPosition-vWp), N=normalize(mat3(uB[2])*(uGaze*ax(eN,.98481,-.17365))), R=reflect(-V,N); float F=min(.026+.974*pow(1.-max(dot(N,V),0.),5.),.45), open=smoothstep(.1,1.5,du)*smoothstep(-.1,.3,dl), e=dot(irrL,vec3(.33));
+      vec3 re=cub(vec3(vL2.x))*uS.y*uOn.y*vec3(.80,.87,1.)*4.2*box(vWp,R,vec3(.80,1.10,-3.349),vec3(.170,0.,0.),vec3(0.,.105,0.),.22);   // what they mirror: his screen, the window, the lamp
+      re+=uNite*uOn.z*(.36*box(vWp,R,vec3(-.10,1.38,-4.38),vec3(0.,0.,.46),vec3(0.,.86,0.),.07)+.50*box(vWp,R,vec3(-.10,1.42,-1.76),vec3(0.,0.,.46),vec3(0.,.52,0.),.06))+vec3(1.,.80,.55)*uOn.x*2.6*box(vWp,R,vec3(1.362,1.38,-2.94),normalize(cross(vec3(0.,1.,0.),vec3(1.362,1.38,-2.94)-vWp))*.105,vec3(0.,.15,0.),.25);
+      reflectedLight.directSpecular+=min(re*F*open,vec3(1.6))+e*open*(.075*smoothstep(.25,.40,dl)*(1.-smoothstep(.46,.68,dl))+.05*pow(max(dot(R,normalize(vec3(-.2,.75,.6))),0.),24.)); irrL*=1.+eI*(1.-uOn.x)*1.1; irrL*=1.+eI*.55*smoothstep(-.35,1.,dot(normalize(eQ+1e-4),normalize(vec2(-vSd*.25,-1.))))*smoothstep(.16,.42,length(eQ)); }   // the wet line on the lower lid; light that falls into the iris comes out on its far side
   #endif
   #ifdef SKIN
     { float th=step(.544,vMapUv.x)*step(vMapUv.x,.98)*step(vMapUv.y,.232)*step(.13,vMapUv.y); irrL=mix(irrL,vec3(dot(irrL,vec3(.33)))*vec3(1.04,1.,.95),.75*th); }   // teeth stay warm in the light of his screen
-    { float sl=dot(irrL,vec3(.32,.52,.16)), sk1=clamp(sl/mix(.16,.42,uOn.x),.05,1.); irrL=mix(irrL,vec3(sl),.52)*vec3(1.055,.968,.868)*pow(vec3(sk1),vec3(-.06,.04,.09))*mix(1.16,.68,uOn.x); }   // shade on skin is warm, never blue
+    { float sl=dot(irrL,vec3(.32,.52,.16)), sk1=clamp(sl/mix(.16,.42,uOn.x),.05,1.); 
+    #ifdef BONES
+      irrL=mix(irrL,vec3(sl),.52)*vec3(1.055,.968,.868)*pow(vec3(sk1),vec3(-.06,.04,.09))*mix(1.16,.68,uOn.x);
+    #else
+      irrL=mix(irrL,vec3(sl),.66)*vec3(1.03,.98,.92)*pow(vec3(sk1),vec3(-.02,.015,.03))*mix(1.16,.80,uOn.x);
+    #endif
+    }   // shade on skin is warm, never blue
+    #ifdef BONES
+    { vec3 V=normalize(cameraPosition-vWp); float nv=max(dot(wf,V),.06), k=min(sampledDiffuseColor.a/.6,1.8);
+      #define SK(E,P,n) { vec3 l=normalize(P-vWp), h=normalize(l+V); float nl=max(dot(wf,l),0.), nh=max(dot(wf,h),0.), t=nh*nh, a=.0676, b=.0196, da=t*(a-1.)+1., db=t*(b-1.)+1.; sp+=(E)*((.72*a/(da*da)+.28*b/(db*db))*(.028+.972*pow(1.-max(dot(V,h),0.),5.))*.25*smoothstep(0.,.25,nl)/max(max(nl,nv),.22))*n; }   // a broad and a narrow gloss
+      vec3 sp=vec3(0.); SK(mL,vec3(1.362,1.34,-2.94),.55) SK(cub(vec3(vL2.x))*uS.y*uOn.y*vec3(.30,.31,.36),vec3(.80,1.046,-3.349),.55) SK(cub(vec3(vL2.y))*uS.z*uOn.z*uNite,vec3(-.05,1.45,-4.38),.8) reflectedLight.directSpecular+=sp*k; }
+    #endif
   #endif
     irradiance+=irrL*PI; }
 #endif
@@ -134,3 +156,9 @@ export const SOFT = `
   #endif
   radiance+=getIBLRadiance(geometryViewDir,nQ,material.roughness)*clamp(dot(max(irrL-sunL,0.),vec3(1.2))*uRf+.06,0.,1.)*shn;
 #endif`;
+
+// his eyes: the iris lies three millimetres behind a clear, rounder front
+export const LOOK = `vec4 sampledDiffuseColor;
+{ vec3 p=ax(vEy*uGaze,.98481,.17365)/.01275, w=ax(normalize((cameraPosition-vWp)*mat3(uB[2]))*uGaze,.98481,.17365); float r=length(p.xy); eN=normalize(p-vec3(0.,0.,.44*(1.-smoothstep(.42,.56,r)))); eQ=p.xy;
+  if(r<.62&&p.z>0.){ vec3 t=refract(-w,eN,.75); vec2 q=p.xy+t.xy*max(p.z-.80,0.)/max(-t.z,.25); q*=min(1.,.497/max(length(q),1e-3)); eQ=mix(q,p.xy,smoothstep(.475,.525,r)); }
+  eI=1.-smoothstep(.46,.52,length(eQ)); sampledDiffuseColor=texture2D(map,.5+.5*eQ); float in_=-vSd*vEy.x*1000.; sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,vec3(.42,.13,.10),.75*smoothstep(8.4,12.,in_)); diffuseColor*=sampledDiffuseColor; }`;
