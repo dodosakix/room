@@ -3,7 +3,7 @@ import * as T from 'three';
 export function film(X) {
   const { S, groups, snd, find, hint, U, DAY, canvas, hits, ui } = X, C = { on: false, want: 0, left: 36, prints: [] }, fin = document.querySelector('#finder'), pr = document.querySelector('#print'), im = pr.querySelector('img'), a = pr.querySelector('a'), W = 1500, H = 1000; let noise = null, url = null, blob = null, hang = null;
   C.open = () => { if (C.on) return C.close(); find('camera'); C.on = true; document.body.classList.add('film'); snd.play1('cloth', { p: .4 }); hint(S.touch ? 'tap to take the picture. drag to aim' : 'click to take the picture. drag to aim, arrow keys to walk', 6); ui(); fin.querySelector('b').textContent = C.left; };
-  C.close = () => { if (!C.on) return; C.on = false; document.body.classList.remove('film'); ui(); };
+  C.close = () => { if (!C.on) return; C.on = false; document.body.classList.remove('film'); hint(''); ui(); };
   C.frame = () => { const w = innerWidth, h = innerHeight, k = w / h < 1 ? .90 : .80, fw = Math.min(w * k, h * k * 1.5), fh = fw / 1.5; return [(w - fw) / 2, (h - fh) / 2 - h * .012, fw, fh]; };
   C.place = () => { const [x, y, w, h] = C.frame(); fin.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`; };
   C.shoot = () => { if (C.want || C.left < 1) { if (C.left < 1) hint('that was the whole roll', 4); return; } snd.play1('shutter'); C.left--; fin.querySelector('b').textContent = C.left; C.want = 1; fin.classList.add('shut'); setTimeout(() => fin.classList.remove('shut'), 130); };
