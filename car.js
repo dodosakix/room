@@ -1,6 +1,6 @@
 // The model car: grip and drift, tyre marks, smoke, exhaust, and where its light comes from. Its voice is in audio.js.
 export function carToy(X) {
-  const { T, S, cam, cur, scene, groups, group, once, snd, held, clamp, lerp, ease, hint, find, ui, each, U, D, R, push, FLOOR } = X, g = group('car'), r0 = g.userData.r, P = g.userData.p;
+  const { T, S, cam, cur, scene, groups, group, once, snd, held, clamp, lerp, ease, hint, find, ui, each, U, D, R, SPACE, DAY } = X, g = group('car'), r0 = g.userData.r, P = g.userData.p;
   const ax = new T.Vector3(Math.cos(r0), 0, -Math.sin(r0)), fw = new T.Vector3(Math.sin(r0), 0, Math.cos(r0)), up = new T.Vector3(0, 1, 0), q1 = new T.Quaternion(), q2 = new T.Quaternion(), WR = .0144, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const body = new T.Group(); for (const c of [...g.children]) body.add(c); g.add(body); g.updateMatrixWorld(true); const wheels = [0, 1, 2, 3].map(i => { const w = groups['cw' + i]; if (w) { g.attach(w); w.userData.p = w.position.clone(); } return w; });   // 0,1 steer, 2,3 drive
   const C = { on: false, x: 0, y: 0, th: 0, vx: 0, vy: 0, w: 0, st: 0, g: 1, hop: 1, cth: 0, slip: 0, rpm: 0, gear: 0, cut: 0, gas: 0, roll: 0, rv: 0, pit: 0, pv: 0, a: [0, 0, 0, 0], sp: 0, dt: 0, pts: 0, run: 0, dir: 0, best: 0, k: [1, 1, 1] }, KEY = 'derin-drift'; try { C.best = +localStorage.getItem(KEY) || 0; } catch { }
@@ -9,7 +9,7 @@ export function carToy(X) {
 
   // ---- light: the floor is dark in places, so the car takes on the light of the spot it is standing on
   const fl = D.fl; function light(x, y, out) { if (!fl) return out; const u = clamp((x - fl.x) / fl.c - .5, 0, fl.nx - 1.001), v = clamp((y - fl.y) / fl.c - .5, 0, fl.ny - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j; for (let n = 0; n < 3; n++) { const f = (p, q) => fl.d[n][q * fl.nx + p]; out[n] = lerp(lerp(f(i, j), f(i + 1, j), a), lerp(f(i, j + 1), f(i + 1, j + 1), a), b) / 1000; } return out; }
-  const K = [1, 1, 1]; function shade(e, dt) { light(C.x, C.y, K); const s = dt ? 1 - Math.exp(-dt * 9) : 1; for (let n = 0; n < 3; n++) C.k[n] = lerp(C.k[n], lerp(1, K[n], e), s); for (const [m, b] of mats) { const w = lerp(1.7, 1, clamp(C.k[0], 0, 1)); m.userData.uS.value.set(b.x * C.k[0] * w, b.y * C.k[1] * w, b.z * C.k[2] * w); m.envMapIntensity = clamp(.42 + .75 * Math.sqrt(C.k[0]), .42, 1); } }
+  const K = [1, 1, 1]; function shade(e, dt) { light(C.x, C.y, K); const s = dt ? 1 - Math.exp(-dt * 9) : 1; for (let n = 0; n < 3; n++) C.k[n] = lerp(C.k[n], lerp(1, K[n], e), s); for (const [m, b] of mats) { const w = lerp(1.7, 1, clamp(C.k[0], 0, 1)); m.userData.uS.value.set(b.x * C.k[0] * w, b.y * C.k[1] * w, b.z * C.k[2] * w); m.envMapIntensity = clamp(.42 + .75 * Math.sqrt(C.k[0]), .42, 1) * (S.envf || 1); } }
 
   // ---- shadow under it, and the two lamps
   const blob = new T.Mesh(new T.PlaneGeometry(.150, .280), new T.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); x.filter = 'blur(7px)'; x.fillStyle = 'rgba(0,0,0,.96)'; x.fillRect(15, 18, 34, 92); x.fillRect(12, 28, 40, 14); x.fillRect(12, 86, 40, 14); return new T.CanvasTexture(c); })(), transparent: true, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.visible = false; blob.renderOrder = 2; scene.add(blob);
@@ -42,7 +42,7 @@ export function carToy(X) {
   // ---- getting in and out
   const el = document.querySelector('#drift'), P0 = new T.Vector3(), P1 = new T.Vector3();
   function drive() {
-    if (C.on) return snd.horn(); if (S.mode === 'laptop') return; find('car'); Object.assign(C, { on: true, x: 2.08, y: 2.42, th: 2.05, vx: 0, vy: 0, w: 0, st: 0, g: 1, hop: 0, slip: 0, rpm: 0, gear: 0, cut: 0, roll: 0, rv: 0, pit: 0, pv: 0, sp: 0, pts: 0, run: 0, a: [0, 0, 0, 0] }); C.cth = C.th; S.mode = 'drive'; S.camk = 0; P0.copy(cur.p); P1.copy(cur.t); C.f0 = cur.f; document.querySelector('#os').classList.remove('on'); held.clear(); snd.motor(true); led(9); tail(.8); blob.visible = true; for (let i = 0; i < 4; i++) last[i] = null; ui(); hint(S.touch ? 'arrows to drive, hold drift to slide' : 'arrow keys to drive. hold shift to drift, space for the horn', 7);
+    if (C.on) return snd.horn(); if (S.mode === 'laptop') return; find('car'); const at = { x: 2.08, y: 2.42 }; SPACE.car.push(at, .11, 60); Object.assign(C, { on: true, ...at, th: 2.05, vx: 0, vy: 0, w: 0, st: 0, g: 1, hop: 0, slip: 0, rpm: 0, gear: 0, cut: 0, roll: 0, rv: 0, pit: 0, pv: 0, sp: 0, pts: 0, run: 0, a: [0, 0, 0, 0] }); C.cth = C.th; S.mode = 'drive'; S.camk = 0; P0.copy(cur.p); P1.copy(cur.t); C.f0 = cur.f; document.querySelector('#os').classList.remove('on'); held.clear(); snd.motor(true); led(9); tail(.8); blob.visible = true; for (let i = 0; i < 4; i++) last[i] = null; ui(); hint(S.touch ? 'arrows to drive, hold drift to slide' : 'arrow keys to drive. hold shift to drift, space for the horn', 7);
   }
   function park() { if (!C.on) return; C.on = false; snd.motor(false); led(.12); tail(.10); blob.visible = false; beam.intensity = 0; flame.visible = false; el?.classList.remove('on'); g.position.copy(P); g.rotation.set(0, 0, 0); body.quaternion.identity(); wheels.forEach(w => w?.quaternion.identity()); shade(0, 0); }
 
@@ -55,8 +55,8 @@ export function carToy(X) {
     const mu = lerp(1.7, 10, C.g * C.g), f = clamp(-vl * 18, -mu, mu); vl += f * h; const be = Math.atan2(vl, Math.max(.12, Math.abs(vf)));
     const grip = vf / .122 * Math.tan(C.st) * .84, loose = tn * (gas > 0 ? 4.9 : 3.4) * clamp(.42 + v * .62, 0, 1.2) * (vf < -.1 ? -1 : 1) + be * (tn ? .9 : 2.6); C.w = lerp(C.w, lerp(loose, grip + be * 3.2 * (1 - C.g), C.g), 1 - Math.exp(-h * lerp(6.5, 17, C.g)));
     if (!sh && v < .03 && !gas) C.w *= Math.exp(-h * 20); C.vx = vf * sn + vl * cs; C.vy = -vf * cs + vl * sn; C.th += C.w * h; C.x += C.vx * h; C.y += C.vy * h; C.lat = f; C.vf = vf; C.vl = vl; C.be = be;
-    for (const s of [1, -1]) {   // two round bumpers, one at each end
-      const ox = Math.sin(C.th) * .056 * s, oy = -Math.cos(C.th) * .056 * s, o = { x: C.x + ox, y: C.y + oy }, bx = o.x, by = o.y; push(o, .046, FLOOR, .055, 3.245, .545, 5.625); const dx = o.x - bx, dy = o.y - by, l = Math.hypot(dx, dy); if (l < 1e-6) continue; C.x += dx; C.y += dy; const nx = dx / l, ny = dy / l, vn = C.vx * nx + C.vy * ny; if (vn < 0) { C.vx -= nx * vn * 1.42; C.vy -= ny * vn * 1.42; C.vx *= .93; C.vy *= .93; C.w += clamp((ox * ny - oy * nx) * -vn * 60, -5, 5); if (vn < -.32) { snd.thud(Math.min(.5, -vn * .32)); C.pv += vn * 1.2; C.hit = 1; } } }
+    for (const s of [1, -1, 0]) {   // round bumpers at both ends, and its flanks
+      const ox = Math.sin(C.th) * .060 * s, oy = -Math.cos(C.th) * .060 * s, o = { x: C.x + ox, y: C.y + oy }, bx = o.x, by = o.y; SPACE.car.push(o, .0405, 3); const dx = o.x - bx, dy = o.y - by, l = Math.hypot(dx, dy); if (l < 1e-6) continue; C.x += dx; C.y += dy; const nx = dx / l, ny = dy / l, vn = C.vx * nx + C.vy * ny; if (vn < 0) { C.vx -= nx * vn * 1.42; C.vy -= ny * vn * 1.42; C.vx *= .93; C.vy *= .93; C.w += clamp((ox * ny - oy * nx) * -vn * 60, -5, 5); if (vn < -.32) { snd.thud(Math.min(.5, -vn * .32)); C.pv += vn * 1.2; C.hit = 1; } } }
   }
   function step(dt) {
     if (C.hop < 1) { C.hop = Math.min(1, C.hop + dt / 1.05); const e = ease(C.hop); g.position.set(lerp(P.x, C.x, e), lerp(P.y, .0006, e * e) + Math.sin(e * Math.PI) * .16, lerp(P.z, -C.y, e)); g.rotation.set(Math.sin(e * Math.PI) * -.25, wrap(C.th - r0) * e, 0); shade(e, 0); blob.position.set(C.x, .0032, -C.y); blob.rotation.z = C.th; blob.material.opacity = e * e; C.rpm = lerp(C.rpm, C.hop < .8 ? 2600 : 900, 1 - Math.exp(-dt * 4)); snd.vroom(C.rpm, .5, 0); if (C.hop >= 1) { snd.thud(.3); C.pv = -.6; } return; }
@@ -76,8 +76,8 @@ export function carToy(X) {
   }
   const co = { x: 0, y: 0 }, Q = new T.Vector3(), QT = new T.Vector3();
   function camera(dt) {
-    const v = C.sp, go = v > .22 && C.vf > 0 ? wrap(Math.atan2(C.vx, -C.vy) - C.th) * .60 : 0; C.cth += wrap(C.th + go - C.cth) * (1 - Math.exp(-dt * 4.4)); const back = .345 + v * .080, h = .138 + v * .012, sx = Math.sin(C.cth), cx = Math.cos(C.cth), sk = C.slip * v * .0022; co.x = C.x - sx * back; co.y = C.y + cx * back; push(co, .05, FLOOR, .06, 3.24, .55, 5.62); const near = Math.hypot(co.x - C.x, co.y - C.y); Q.set(co.x + (Math.random() - .5) * sk, h + Math.max(0, .30 - near) * .55 + (Math.random() - .5) * sk, -co.y); QT.set(C.x + sx * .20, .040, -C.y + cx * .20); S.camk = Math.min(1, S.camk + dt / 1.5); const e = ease(S.camk);
+    const v = C.sp, go = v > .22 && C.vf > 0 ? wrap(Math.atan2(C.vx, -C.vy) - C.th) * .60 : 0; C.cth += wrap(C.th + go - C.cth) * (1 - Math.exp(-dt * 4.4)); const back = .345 + v * .080, h = .138 + v * .012, sx = Math.sin(C.cth), cx = Math.cos(C.cth), sk = C.slip * v * .0022; co.x = C.x - sx * back; co.y = C.y + cx * back; SPACE.car.push(co, .035, 6); const near = Math.hypot(co.x - C.x, co.y - C.y); Q.set(co.x + (Math.random() - .5) * sk, h + Math.max(0, .30 - near) * .55 + (Math.random() - .5) * sk, -co.y); QT.set(C.x + sx * .20, .040, -C.y + cx * .20); S.camk = Math.min(1, S.camk + dt / 1.5); const e = ease(S.camk);
     cur.p.lerpVectors(P0, Q, e); cur.t.lerpVectors(P1, QT, e); cur.f = lerp(C.f0, (cam.aspect < 1 ? 64 : 46) + v * 8, e);
   }
-  return { C, drive, park, camera, step(dt) { if (C.on) step(dt); smokeStep(dt); } };
+  return { C, drive, park, camera, step(dt) { if (C.on) { step(dt); if (DAY?.on) DAY.dirty = Math.max(DAY.dirty, 1); } smokeStep(dt); } };
 }

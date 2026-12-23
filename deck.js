@@ -1,5 +1,5 @@
 // The drawer of tapes under the desk, and the boombox that plays them.
-import { ALBUMS } from './music.js';
+import { ALBUMS, STATIONS, apple, spotify } from './music.js';
 
 export const names = [...Array(9).keys()].map(i => 'tape' + i).concat('cd0', 'cd1', 'cd2');
 export function deck(X) {
@@ -15,14 +15,14 @@ export function deck(X) {
   const place = () => { for (const n of inside) if (n !== H.n) groups[n].position.copy(rest(n)); }; place();
 
   // ---- the drawer
-  const pull = on => { if (D.goal === +on) return; D.goal = +on; snd.roll(on); if (on) { find('drawer'); if (!pull.told) { pull.told = 1; setTimeout(() => S.at === 'drawer' && !C.on && hint(S.touch ? 'drag a tape up to the boombox. or tap one to look at it' : 'drag a tape up to the boombox. or click one to look at it', 8), 1500); } } else put(); };
+  const pull = on => { if (D.goal === +on) return; D.goal = +on; snd.drawer(on); if (on) { find('drawer'); if (!pull.told) { pull.told = 1; setTimeout(() => S.at === 'drawer' && !C.on && hint(S.touch ? 'drag a tape up to the boombox. or tap one to look at it' : 'drag a tape up to the boombox. or click one to look at it', 8), 1500); } } else put(); };
   // ---- the case in your hand
   function take(n) {
     if (S.at !== 'drawer' || S.mode !== 'stop') { go('drawer'); return; } if (!told && !C.hinted) { C.hinted = 1; } if (H.n === n) return H.goal ? put() : (H.goal = 1, card(true)); if (H.n) { const o = H.n; H.n = null; H.k = 0; groups[o].quaternion.identity(); groups[o].position.copy(rest(o)); }
-    H.n = n; H.i = names.indexOf(n); H.k = 0; H.goal = 1; snd.clack(.6); each(n, o => o.userData.m && (o.renderOrder = 4)); card(true); }
+    H.n = n; H.i = names.indexOf(n); H.k = 0; H.goal = 1; snd.play1(H.i > 8 ? 'cdcase' : 'card', { p: .8 }); each(n, o => o.userData.m && (o.renderOrder = 4)); card(true); }
   function put() { if (!H.n) return; H.goal = 0; card(false); }
   function card(on) {
-    box.classList.toggle('on', on); box.inert = !on; if (!on) return; const a = ALBUMS[H.i]; box.querySelector('h3').textContent = a.t; box.querySelector('p').textContent = a.a; box.querySelector('a').href = 'https://open.spotify.com/search/' + encodeURIComponent(a.t + ' ' + a.a); }
+    box.classList.toggle('on', on); box.inert = !on; if (!on) return; const a = ALBUMS[H.i]; box.querySelector('h3').textContent = a.t; box.querySelector('p').textContent = a.not || a.a; box.querySelector('.am').href = apple(a); box.querySelector('.sp').href = spotify(a); }
   box.addEventListener('click', e => { const b = e.target.closest('button,a'); if (!b) return; if (b.dataset.a === 'play') play(H.i); else if (b.dataset.a === 'back') { snd.clack(.5); put(); } });
 
   // ---- the boombox. a tape goes in the door at the front, a disc under the lid on top
@@ -39,7 +39,7 @@ export function deck(X) {
     const g = group('disc'); lid.goal = 1; snd.clack(.8); wait(.6, () => { anim(.55, t => { lift(1 - (1 - t) ** 2); }, () => { each('disc', o => o.material.uniforms.c.value.set(ALBUMS[i].c).lerp(new T.Color(1, 1, 1), .35)); inn = i; anim(.75, t => { lift(1 - ease(t)); }, () => { g.position.copy(g.userData.p); snd.clack(.7); wait(.15, () => { lid.goal = 0; wait(.5, () => { snd.clack(1.1); wait(.3, () => { busy = false; start(i); }); }); }); }); }); });
   }
   const lift = u => { const g = group('disc'); g.position.copy(g.userData.p).addScaledVector(up, u * .26).addScaledVector(front, u * .30); g.rotation.x = u * .9; };
-  function start(i) { snd.load(i); scr.lcd(snd); bubble('lcd', snd.tracks[i].n); if (!told) hint('this one was written for the room. the real album is on Spotify', 6); told = true; }
+  function start(i) { snd.load(i); scr.lcd(snd); if (ALBUMS[i].not) hint(ALBUMS[i].not, 7); else if (!told) hint('half a minute of every song, one after the other. the double arrows skip', 6); told = true; }
 
   // ---- carrying one over by hand: it follows the pointer from the drawer up to the boombox
   const C = { on: false, i: -1, k: 0, near: null, mode: '' }, cp = V(), cq = Q(), tp = V(), tq = Q(), s0 = V(), s1 = V(), A = V(), Bv = V(), dirn = V(), nor = V(), ray = V(), e1 = new T.Euler(), fromP = V(), fromQ = Q();
@@ -78,7 +78,7 @@ export function deck(X) {
       if (C.k >= 1) { C.on = false; old.visible = false; inn = C.i; const i = inn; snd.slide(); if (cd) { groups.disc.position.copy(groups.disc.userData.p); groups.disc.quaternion.identity(); snd.clack(.7); } anim(.16, () => { }, () => { door.goal = lid.goal = 0; anim(.42, () => { }, () => { snd.clack(1.2); go('music'); anim(.35, () => { }, () => { busy = false; start(i); }); }); }); return; }
     } else if (C.mode === 'player') {
       C.k = Math.min(1, C.k + dt / .5); const e = ease(C.k); s0.copy(groups.player.position).addScaledVector(up, .036 + (1 - e) * .05); q1.setFromAxisAngle(ax, -Math.PI / 2).premultiply(q2.setFromAxisAngle(up, groups.player.userData.r)); cp.lerpVectors(fromP, s0, e); cq.copy(fromQ).slerp(q1, e); g.scale.setScalar(C.k > .8 ? 1 - (C.k - .8) * 2.5 : 1);
-      if (C.k >= 1) { C.on = false; cass.visible = false; g.scale.setScalar(1); busy = false; hop('player', .006, .3); snd.slide(); snd.clack(1.1); find('tapes'); find('music'); if (!snd.ph) snd.phones(); snd.load(C.i); scr.lcd(snd); bubble('player', snd.tracks[C.i].n); hint('through the earphones now. tap the player to hear it out loud', 6); go('drawer'); return; }
+      if (C.k >= 1) { C.on = false; cass.visible = false; g.scale.setScalar(1); busy = false; hop('player', .006, .3); snd.slide(); snd.clack(1.1); find('tapes'); find('music'); if (!snd.ph) snd.phones(); snd.load(C.i); scr.lcd(snd); bubble('player', ALBUMS[C.i].t); hint('through the earphones now. tap the player to hear it out loud', 6); go('drawer'); return; }
     } else {
       C.k = Math.min(1, C.k + dt / .55); const e = ease(C.k), h = groups[names[C.i]]; rest(names[C.i]); s0.copy(v1); s0.y += .012 + Math.sin(e * Math.PI) * .08; q1.setFromAxisAngle(ax, cd ? 0 : -Math.PI / 2).premultiply(q2.setFromAxisAngle(up, h.userData.r + (cd ? 0 : Math.PI / 2))); cp.lerpVectors(fromP, s0, e); cq.copy(fromQ).slerp(q1, e); g.scale.setScalar(1 - .25 * clamp(C.k * 5 - 4, 0, 1));
       if (C.k >= 1) { C.on = false; old.visible = false; g.scale.setScalar(1); if (cd) { g.position.copy(g.userData.p); g.quaternion.identity(); } else cass.visible = false; snd.clack(.5); if (S.at === 'load') go('drawer'); return; }
@@ -87,18 +87,19 @@ export function deck(X) {
   }
   // ---- its buttons
   const press = (n, d = .22) => { key[n] = 1; wait(d, () => { key[n] = 0; }); };
-  const turn = d => { if (busy) return; const j = (inn < 0 ? snd.track : inn) + d; play((j + 12) % 12); };
+  const radio = () => { snd.load(-1); find('radio'); find('music'); scr.lcd(snd); const s = STATIONS[snd.station]; bubble('lcd', s.n); hint(`${s.n}. ${s.w}. live, right now`, 5); };
+  const turn = d => { if (busy) return; if (!snd.playing) return B.play(); snd.skip(d); scr.lcd(snd); if (snd.kind === 'radio') { find('radio'); const s = STATIONS[snd.station]; bubble('lcd', s.n); hint(`${s.n}. ${s.w}`, 4); } };
   const B = {
-    play() { if (busy) return; if (inn < 0 && !snd.playing) { find('music'); return play(snd.track); } find('music'); if (!snd.playing) { door.goal = lid.goal = 0; snd.load(inn < 0 ? snd.track : inn); } else snd.play(false); scr.lcd(snd); },
-    eject() { if (busy) return; if (snd.playing) { snd.play(false); scr.lcd(snd); } const o = inn > 8 ? lid : door; o.goal = o.goal ? 0 : 1; snd.clack(o.goal ? 1 : 1.2); if (o === door && inn >= 0 && inn < 9) cass.visible = true; },
+    play() { if (busy) return; find('music'); if (snd.playing) snd.play(false); else { door.goal = lid.goal = 0; if (inn < 0) radio(); else snd.load(inn); } scr.lcd(snd); },
+    eject() { if (busy) return; if (snd.playing && snd.kind !== 'radio') { snd.play(false); scr.lcd(snd); } const o = inn > 8 ? lid : door; o.goal = o.goal ? 0 : 1; snd.clack(o.goal ? 1 : 1.2); if (o === door && inn >= 0 && inn < 9) cass.visible = true; },
     lid() { if (busy) return; if (snd.playing && inn > 8) { snd.play(false); scr.lcd(snd); } lid.goal = lid.goal ? 0 : 1; snd.clack(); },
-    rec() { rec = rec ? 0 : 1; snd.click(1500); bubble('bk5', rec ? 'recording. say something nice' : 'saved over somebody’s wedding'); },
+    rec() { rec = rec ? 0 : 1; snd.clack(.8); bubble('bk5', rec ? 'recording. say something nice' : 'saved over somebody’s wedding'); },
   };
   const acts = {
     drawer: ['my tapes', () => { snd.start(); if (S.at !== 'drawer' || S.mode !== 'stop') go('drawer'); else go('desk'); }],
-    player: ['my pocket player', () => { snd.start(); if (S.at !== 'drawer') return go('drawer'); hop('player', .006, .3); snd.click(1700); snd.phones(); if (!snd.playing) snd.load(inn < 0 ? snd.track : inn); bubble('player', snd.ph ? 'one earbud in' : 'out loud again'); }],
-    tapedoor: ['open it', () => { snd.start(); S.at === 'music' ? B.eject() : go('music'); }], cdlid: ['open it', () => { snd.start(); S.at === 'music' ? B.lid() : go('music'); }], disc: ['spin it', () => { spin = 9; snd.whoosh(); }], cass: ['pick another one', () => go('drawer')],
-    lcd: ['play or pause', () => { snd.start(); B.play(); }], bk0: ['pause', () => { press('bk0'); snd.click(1300); if (snd.playing) { snd.play(false); scr.lcd(snd); } }], bk1: ['stop, open', () => { press('bk1'); B.eject(); }], bk2: ['next one', () => { press('bk2'); turn(1); }], bk3: ['one before', () => { press('bk3'); turn(-1); }], bk4: ['play', () => { snd.start(); press('bk4'); snd.click(1300); if (!snd.playing) B.play(); }], bk5: ['record', () => { snd.start(); press('bk5'); B.rec(); }],
+    player: ['my pocket player', () => { snd.start(); if (S.at !== 'drawer') return go('drawer'); hop('player', .006, .3); snd.click(1700); snd.phones(); if (!snd.playing) snd.load(inn); bubble('player', snd.ph ? 'one earbud in' : 'out loud again'); }],
+    tapedoor: ['open it', () => { snd.start(); S.at === 'music' ? B.eject() : go('music'); }], cdlid: ['open it', () => { snd.start(); S.at === 'music' ? B.lid() : go('music'); }], disc: ['spin it', () => { spin = 9; snd.play1('disc', { p: .7, at: snd.box }); }], cass: ['pick another one', () => go('drawer')],
+    lcd: ['play or pause', () => { snd.start(); B.play(); }], bk0: ['pause', () => { press('bk0'); snd.clack(.6); if (snd.playing) { snd.play(false); scr.lcd(snd); } }], bk1: ['stop, open', () => { press('bk1'); B.eject(); }], bk2: ['next', () => { press('bk2'); turn(1); }], bk3: ['back', () => { press('bk3'); turn(-1); }], bk4: ['play', () => { snd.start(); press('bk4'); snd.click(1300); if (!snd.playing) B.play(); }], bk5: ['record', () => { snd.start(); press('bk5'); B.rec(); }],
   };
   names.forEach((n, i) => { acts[n] = [ALBUMS[i].t, () => { snd.start(); take(n); }]; });
 

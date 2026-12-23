@@ -1,8 +1,8 @@
 // The blue water: used full screen while the room loads, then again inside the laptop as the camera pulls back.
 export const WATER = `
 uniform float t,L,am,sl,asp; uniform float rip[24]; uniform sampler2D txt;
-float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
-float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float h1(float n){ n=fract(n*.1031+.017); n*=n+33.33; n*=n+n; return fract(n); }
+float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031+.013); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 float ripple(float u){ float s=clamp(u,0.,1.)*23., f=fract(s); int i=int(s); f=f*f*(3.-2.*f); float a=0.,b=0.; for(int k=0;k<24;k++){ if(k==i) a=rip[k]; if(k==i+1) b=rip[k]; } return mix(a,b,f); }
 float surf(float x,float z){ return L+sl*(x-.5*asp)*(1.-z*.4)+am*(.0100*sin(x*5.3+t*1.55+z*2.1)+.0065*sin(x*9.7-t*2.15+z*3.4)+.0030*sin(x*23.+t*3.4-z*6.)+.0015*sin(x*41.-t*4.6+z*9.))+ripple(x/asp)*(1.-.55*z); }

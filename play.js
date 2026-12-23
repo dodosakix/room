@@ -2,31 +2,28 @@
 import { WATER, Tank } from './water.js';
 import { carToy } from './car.js';
 
-const WALLS = [[0, 1.33, .10, 2.65], [.15, 1.47, .45, 1.97], [0, 1.90, .50, 2.60], [0, 2.62, 1.24, 3.83], [.88, 1.49, 1.47, 2.06], [1.22, 2.80, 1.51, 3.08], [1.27, 3.06, 1.90, 3.84], [1.53, 2.64, 1.78, 3.06], [0, .49, 2.24, 1.49], [2.40, .49, 3.3, 1.12], [2.56, 1.10, 3.3, 1.94], [0, 4.66, 2.24, 5.68], [1.36, 4.16, 2.06, 4.70], [2.30, 4.64, 3.3, 5.68], [2.14, 4.44, 2.50, 4.80], [.54, 3.83, 1.14, 4.44], [0, 3.83, .48, 4.70], [2.72, 3.23, 3.3, 3.75], [2.77, 3.09, 3.3, 3.24], [2.85, 2.68, 3.3, 3.07], [2.85, 2.22, 3.3, 2.67]];   // what you cannot walk through: x0 y0 x1 y1
-const FLOOR = [[.17, 1.48, .43, 1.96], [0, 1.88, .53, 2.60], [.02, 2.62, .47, 3.80], [1.20, 2.62, 1.24, 3.83], [.94, 1.54, 1.40, 1.98], [1.23, 2.81, 1.50, 3.07], [1.27, 3.07, 1.89, 3.83], [1.54, 2.65, 1.77, 3.05], [1.20, .64, 2.02, 1.39], [.05, .56, 1.0, 1.35], [2.17, 1.39, 2.23, 1.46], [2.36, 1.14, 3.26, 2.10], [1.18, 3.98, 2.12, 4.92], [.40, 4.86, 2.2, 5.6], [.58, 3.86, 1.10, 4.40], [0, 3.86, .47, 4.32], [2.17, 4.69, 2.23, 4.76], [0, 4.69, .06, 4.76], [2.40, .49, 3.3, 1.12], [2.34, 4.70, 3.3, 5.68], [2.75, 3.24, 3.3, 3.74], [2.77, 3.10, 3.27, 3.23], [2.87, 2.70, 3.17, 3.05], [2.87, 2.25, 3.3, 2.64]];   // the same for something five centimetres tall
 const SONGS = [['Ode to Joy', [16, 16, 17, 19, 19, 17, 16, 14, 12, 12, 14, 16, 16, 14, 14, 16, 16, 17, 19, 19, 17, 16, 14, 12, 12, 14, 16, 14, 12, 12]], ['Jingle Bells', [16, 16, 16, 16, 16, 16, 16, 19, 12, 14, 16, 17, 17, 17, 17, 17, 16, 16, 16, 16, 14, 14, 16, 14, 19]], ['Happy Birthday', [7, 7, 9, 7, 12, 11, 7, 7, 9, 7, 14, 12, 7, 7, 19, 16, 12, 11, 9, 17, 17, 16, 12, 14, 12]]];
 for (const s of SONGS) s[1] = s[1].map(k => k - 5);   // the lowest key is an F
 
 export function toys(X) {
-  const { T, B, S, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, U, each, calm } = X;
-  const push = (o, r, list, x0, x1, y0, y1) => { let bump = false; for (let n = 0; n < 2; n++) for (const [a, b, c, d] of list) { const px = clamp(o.x, a, c), py = clamp(o.y, b, d), dx = o.x - px, dy = o.y - py, l = Math.hypot(dx, dy); if (l < r) { bump = true; if (l > 1e-5) { o.x = px + dx / l * r; o.y = py + dy / l * r; } else { const m = [o.x - a, c - o.x, o.y - b, d - o.y], k = m.indexOf(Math.min(...m)); if (k === 0) o.x = a - r; else if (k === 1) o.x = c + r; else if (k === 2) o.y = b - r; else o.y = d + r; } } } if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) bump = true; o.x = clamp(o.x, x0, x1); o.y = clamp(o.y, y0, y1); return bump; };
+  const { T, B, S, SPACE, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, U, each, calm } = X;
   const dir = new T.Vector3();
 
   // ---------------------------------------------------------------- walking
   const W = { x: 0, y: 0, h: 1.5, yaw: 0, pit: 0, vx: 0, vy: 0, bob: 0, f: 60, d: 0, amp: 0 };
   function walk() {
-    if (S.mode === 'walk') return; const from = S.mode; if (from === 'drive') park(); dir.copy(cur.t).sub(cur.p).normalize(); W.x = cur.p.x; W.y = -cur.p.z; W.h = cur.p.y; W.yaw = Math.atan2(dir.x, -dir.z); W.pit = Math.asin(clamp(dir.y, -.9, .9)); W.f = cur.f; W.vx = W.vy = 0; W.gx = W.x; W.gy = W.y; const o = { x: W.x, y: W.y }; push(o, .19, WALLS, .25, 3.05, .74, 5.43); push(o, .19, WALLS, .25, 3.05, .74, 5.43); W.ox = o.x; W.oy = o.y; W.in = 0; S.mode = 'walk'; ui(); X.OSoff?.(); document.querySelector('#os').classList.remove('on'); hint(S.touch ? 'drag to look, buttons to walk' : 'arrow keys to walk, shift to hurry, drag to look. click things on the way', 6);
+    if (S.mode === 'walk') return; const from = S.mode; if (from === 'drive') park(); dir.copy(cur.t).sub(cur.p).normalize(); W.x = cur.p.x; W.y = -cur.p.z; W.h = cur.p.y; W.yaw = Math.atan2(dir.x, -dir.z); W.pit = Math.asin(clamp(dir.y, -.9, .9)); W.f = cur.f; W.vx = W.vy = 0; W.gx = W.x; W.gy = W.y; const o = { x: W.x, y: W.y }; SPACE.walk.push(o, .20, 80); W.ox = o.x; W.oy = o.y; W.in = 0; S.mode = 'walk'; ui(); X.OSoff?.(); document.querySelector('#os').classList.remove('on'); hint(S.touch ? 'drag to look, buttons to walk' : 'arrow keys or WASD to walk, shift to hurry, drag to look. click things on the way', 6);
   }
   function walkCam(dt) {
     W.in = Math.min(1, W.in + dt / .7); const e = ease(W.in); if (W.in < 1) { W.x = lerp(W.gx, W.ox, e); W.y = lerp(W.gy, W.oy, e); } W.h = lerp(W.h, 1.52, 1 - Math.exp(-dt * 3.2));
     const fw = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0), sd = (held.has('d') ? 1 : 0) - (held.has('a') ? 1 : 0), l = Math.hypot(fw, sd) || 1, sp = held.has('shift') ? 2.5 : 1.45, tx = (Math.sin(W.yaw) * fw + Math.cos(W.yaw) * sd) / l * sp, ty = (Math.cos(W.yaw) * fw - Math.sin(W.yaw) * sd) / l * sp, k = 1 - Math.exp(-dt * 9); W.vx = lerp(W.vx, tx, k); W.vy = lerp(W.vy, ty, k); const v = Math.hypot(W.vx, W.vy);
-    if (W.in >= 1) { W.x += W.vx * dt; W.y += W.vy * dt; push(W, .18, WALLS, .25, 3.05, .74, 5.43); } W.amp = lerp(W.amp, v / sp, 1 - Math.exp(-dt * 6)); W.bob += v * dt * 5.4; W.d += v * dt; if (W.d > .62) { W.d = 0; snd.foot(); }
+    if (W.in >= 1) { const x = W.x, y = W.y; W.x += W.vx * dt; W.y += W.vy * dt; if (SPACE.walk.push(W, .175, 5) && dt > 0) { W.vx = lerp(W.vx, (W.x - x) / dt, .6); W.vy = lerp(W.vy, (W.y - y) / dt, .6); } } W.amp = lerp(W.amp, v / sp, 1 - Math.exp(-dt * 6)); W.bob += v * dt * 5.4; W.d += v * dt; if (W.d > .66) { W.d = 0; snd.foot(); }
     W.f = lerp(W.f, cam.aspect < 1 ? 72 : 58, 1 - Math.exp(-dt * 4)); cur.f = W.f; cur.p.set(W.x, W.h + (calm ? 0 : Math.sin(W.bob * 2) * .011 * W.amp), -W.y); dir.set(Math.sin(W.yaw) * Math.cos(W.pit), Math.sin(W.pit), -Math.cos(W.yaw) * Math.cos(W.pit)); cur.t.copy(cur.p).add(dir);
   }
   const look = (a, b) => { W.yaw += a; W.pit = clamp(W.pit + b, -1.15, 1); };
 
   // ---------------------------------------------------------------- the car
-  const CAR = carToy({ ...X, push, FLOOR }), C = CAR.C, park = CAR.park;
+  const CAR = carToy(X), C = CAR.C, park = CAR.park;
 
   // ---------------------------------------------------------------- the red drawing toy
   const sk = document.createElement('canvas'); sk.width = 780; sk.height = 516; const sg = sk.getContext('2d'); let skm = null, pen = null, skt = null, kx = 0, ky = 0;
@@ -52,7 +49,7 @@ export function toys(X) {
       for(int i=0;i<3;i++){ float s=6.+float(i)*6.; vec2 p=vec2(x*s+float(i)*3.7,0.); float co=floor(p.x); p.y=y*s-t*(.7+.8*h1(co+float(i)*31.))+h1(co*1.7+float(i)*9.)*20.; vec2 id=floor(p); float r=h2(id+float(i)*17.); if(r>.86){ vec2 o=vec2(.5+.26*sin(t*1.7+r*90.),.5); float e=length(fract(p)-o),R=.05+.12*fract(r*47.); c+=vec3(.6,.85,1.)*(smoothstep(.035,0.,abs(e-R))*.35+smoothstep(R*.5,0.,length(fract(p)-o-vec2(-R*.35,R*.35)))*.4); } }
       c+=vec3(.6,.88,1.)*exp(-d*60.)*.35; }
     c+=vec3(1.)*(smoothstep(.0030,.0,abs(y-f))*.5+smoothstep(.0024,.0,abs(y-b))*.22); gl_FragColor=vec4(c,1.); }` }) }; FP.uniforms = FP.material.uniforms; FP.uniforms.rip.value = ft.h; FP.enabled = false; X.pass?.(FP); S.flood = 0;
-  const FLOAT = [['orange', .30], ['mug', .16], ['bottle', .24], ['dog', .34, 'doghead'], ['bear', .26, 'bearhead'], ['otter', .22, 'otterhead'], ['ball', .33], ['bird', .30], ['jay', .10], ['camera', .05], ['robot', .20, 'robothead'], ['car', .22]];
+  const FLOAT = [['mug', .16], ['bottle', .24], ['dog', .34, 'doghead'], ['bear', .26, 'bearhead'], ['otter', .22, 'otterhead'], ['ball', .33], ['bird', .30], ['jay', .10], ['camera', .05], ['robot', .20, 'robothead'], ['car', .22]];
   function flood() {
     if (S.flood) return; find('flood'); go('home'); S.flood = .001; ft.L = -.12; ft.goal = -.05; ft.h.fill(0); FP.enabled = true; snd.floodOn(); hint('oh no', 3); let end = false;
     anim(17, t => { const s = t * 17; S.flood = 1; ft.goal = s < 1 ? -.06 : s < 11.5 ? Math.min(1.25, -.06 + (s - 1) * .26) : lerp(1.25, -.35, clamp((s - 11.5) / 3.4, 0, 1)); if (s > 4.6 && s < 4.7) hint('I told you not to open it', 5); if (s > 12.6 && !end) { end = true; snd.drain(); hint('it does that', 4); }

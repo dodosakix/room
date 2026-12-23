@@ -44,7 +44,7 @@ export const LIGHT = `
   vec3 irrL;
   { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite;
   #ifdef FUR
-    irrL=(mL+mS+mN)*mix(.34,1.22,vFh);
+    irrL=(mL+mS+mN+uSc*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh);
   #else
     vec3 gW=inverseTransformDirection(nG,viewMatrix), pW=inverseTransformDirection(normal,viewMatrix), V=inverseTransformDirection(geometryViewDir,viewMatrix);
     #if defined(DET) || defined(GRN)
@@ -52,7 +52,8 @@ export const LIGHT = `
       mL*=clamp(al+dot(pW-gW*al,tl),.12,2.6); mS*=clamp(1.+.9*(dot(pW,sd)-dot(gW,sd))/max(dot(gW,sd),.3),.2,2.); mN*=clamp(1.+.8*(dot(pW,nd)-dot(gW,nd))/max(dot(gW,nd),.3),.2,2.);
     #endif
     irrL=mL+mS+mN+extra(vWp,pW);
-    float nv=abs(dot(pW,V))+1e-4;
+    float nv=abs(dot(pW,V))+1e-4, sv=sunVis(vWp,pW);
+    if(sv>0.){ irrL+=uSc*sv; vec3 Hs=normalize(uSd.xyz+V); float a=max(material.roughness*material.roughness,.03), aa=a*a, nh=max(dot(pW,Hs),0.), dd=nh*nh*(aa-1.)+1.; vec3 Fs=material.specularColor+(material.specularF90-material.specularColor)*pow(1.-max(dot(V,Hs),0.),5.); reflectedLight.directSpecular+=min(Fs*(aa/(dd*dd)*.25/max(max(dot(V,Hs),0.),.2)),vec3(6.))*uSc*sv; }
     if(uOn.x>.01){   // the lamp's own shine, stretched along the shade
       vec3 Rv=reflect(-V,pW), a0=vec3(1.362,1.23,-2.94)-vWp; float t0=clamp((dot(Rv,a0)*Rv.y-a0.y)/(.30*max(1.-Rv.y*Rv.y,.02)),0.,1.); vec3 Lc=a0+vec3(0.,.30*t0,0.), ce=dot(Lc,Rv)*Rv-Lc; Lc+=ce*clamp(.105*inversesqrt(max(dot(ce,ce),1e-6)),0.,1.);
       float d2=dot(Lc,Lc), dL=sqrt(d2); Lc/=dL; float a=max(material.roughness*material.roughness,.004), a2=clamp(a+.0525/dL,0.,1.), a3=clamp(a+.075/dL,0.,1.); vec3 Hh=normalize(Lc+V); float nl=max(dot(pW,Lc),0.), nh=max(dot(pW,Hh),0.), aa=a*a, dd=nh*nh*(aa-1.)+1.;
@@ -67,12 +68,27 @@ export const LIGHT = `
   irradiance+=irrL*PI;
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrL,vec3(1.2))+.10,0.,1.);
+  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrL,vec3(1.2))*uRf+.10,0.,1.);
 #endif`;
 
-// the same three lights for the pieces cut out of the scan, read from their corners. up close a fine weave stands in for what the scanner could not see
+// the same lights for the pieces cut out of the scan and for my roommate, read from their corners. up close a fine weave stands in for what the scanner could not see
 export const SOFT = `
 #if defined( RE_IndirectDiffuse )
-  { vec3 irrL=cub(vL1)*uS.x*uOn.x+cub(vec3(vL2.x))*uS.y*uOn.y*uTint+cub(vec3(vL2.y))*uS.z*uOn.z*uNite; vec3 wo=inverseTransformDirection(normal,viewMatrix); irrL+=extra(vWp,wo); vec3 wn=abs(wo); vec2 c=(wn.y>wn.x&&wn.y>wn.z?vWp.xz:wn.x>wn.z?vWp.zy:vWp.xy)*2600.; float fw=max(length(dFdx(c)),length(dFdy(c))), k=1.-smoothstep(.7,2.6,fw); irrL*=1.+k*.22*(sin(c.x)*sin(c.y)*.6+.4*sin(c.x+c.y));
-    float nv=abs(dot(normal,geometryViewDir)); irrL*=1.+.35*pow(1.-min(nv,1.),3.); irradiance+=irrL*PI; }
+  vec3 irrL;
+  { vec3 wo=inverseTransformDirection(normal,viewMatrix), mL=cub(vL1)*uS.x*uOn.x;
+  #ifdef BONES
+    vec3 ld=normalize(vec3(1.362,1.34,-2.94)-vWp); mL*=clamp(1.+1.1*(dot(wo,ld)-dot(normalize(vNr),ld)),.25,1.9);
+  #endif
+    irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint+cub(vec3(vL2.y))*uS.z*uOn.z*uNite+extra(vWp,wo)+uSc*sunVis(vWp,wo);
+  #ifndef SMOOTH
+    vec3 wn=abs(wo); vec2 c=(wn.y>wn.x&&wn.y>wn.z?vWp.xz:wn.x>wn.z?vWp.zy:vWp.xy)*2600.; float fw=max(length(dFdx(c)),length(dFdy(c))), k=1.-smoothstep(.7,2.6,fw); irrL*=1.+k*.22*(sin(c.x)*sin(c.y)*.6+.4*sin(c.x+c.y));
+    float nv=abs(dot(normal,geometryViewDir)); irrL*=1.+.35*pow(1.-min(nv,1.),3.);
+  #endif
+  #ifdef SKIN
+    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.18)*vec3(1.03,.98,.97)+vec3(.020,.004,.001)*sqrt(max(irrL.r,0.))*uOn.x;
+  #endif
+    irradiance+=irrL*PI; }
+#endif
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrL,vec3(1.2))*uRf+.06,0.,1.);
 #endif`;

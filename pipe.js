@@ -27,7 +27,7 @@ export function pipe(R) {
     size(w, h, d) { P.W = Math.round(w * d); P.H = Math.round(h * d); R.setPixelRatio(d); R.setSize(w, h, false); P.fit(); },
     fit() { const w = Math.max(64, Math.round(P.W * P.scale / 8) * 8), h = Math.max(64, Math.round(P.H * P.scale / 8) * 8); if (main.width === w && main.height === h) return; main.setSize(w, h); extra.setSize(w, h); ldr.setSize(w, h); B.forEach((b, i) => b.forEach(t => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))))); out.uniforms.sz.value.set(w, h); },
     begin() { if (ext && !open && qs.length < 4) { open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); } },
-    end() { if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(open); open = null; } while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) { const x = qs.shift(), bad = gl.getParameter(ext.GPU_DISJOINT_EXT); if (!bad) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; P.gpu = P.gpu ? P.gpu * .85 + ms * .15 : ms; } gl.deleteQuery(x); } },
+    end() { if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(open); open = null; } while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) { const x = qs.shift(), bad = gl.getParameter(ext.GPU_DISJOINT_EXT); if (!bad) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; if (ms < 400) P.gpu = P.gpu ? P.gpu * .85 + ms * .15 : ms; } gl.deleteQuery(x); } },
     draw(scene, cam) {
       R.setRenderTarget(main); R.render(scene, cam); let src = main; for (const p of P.passes) if (p.enabled) { p.uniforms.tDiffuse.value = src.texture; run(p.material, extra); src = extra; }
       let from = src.texture, fw = main.width, fh = main.height; B.forEach((b, i) => { down.uniforms.m.value = from; down.uniforms.th.value = i ? 0 : 1; down.uniforms.px.value.set(1 / fw, 1 / fh); run(down, b[0]); const w = b[0].width, h = b[0].height; blur.uniforms.m.value = b[0].texture; blur.uniforms.d.value.set(1.15 / w, 0); run(blur, b[1]); blur.uniforms.m.value = b[1].texture; blur.uniforms.d.value.set(0, 1.15 / h); run(blur, b[0]); from = b[0].texture; fw = w; fh = h; grade.uniforms['b' + i].value = from; });
@@ -41,5 +41,13 @@ export class Extra {
   constructor(c, range, cos = -2) { this.color = new T.Color(c); this.range = range; this.cos = cos; this.intensity = 0; this.position = new T.Vector3(); this.target = { position: new T.Vector3() }; Extra.all.push(this); }
   static sync() { const on = Extra.all.filter(l => l.intensity > .0005).sort((a, b) => b.intensity - a.intensity), v = new T.Vector3(); for (let i = 0; i < 3; i++) { const l = on[i]; if (!l) { Extra.X.value[i].w = 0; continue; } Extra.X.value[i].set(l.position.x, l.position.y, l.position.z, l.intensity / Math.PI); v.copy(l.target.position).sub(l.position).normalize(); Extra.D.value[i].set(v.x, v.y, v.z, l.cos); Extra.C.value[i].set(l.color.r, l.color.g, l.color.b, 1 / l.range); } }
 }
-export const EXTRA = `uniform vec4 uX[3],uXd[3],uXc[3];
+// the sun through the two windows: a direction, a colour, and a picture of what stands in its way (drawn by day.js, only when something moved)
+export const Sun = { d: { value: new T.Vector4(-1, 0, 0, 0) }, c: { value: new T.Vector3() }, m: { value: new T.Matrix4() }, k: { value: new T.Vector2(.001, .001) }, t: { value: null }, uniforms() { return { uSd: Sun.d, uSc: Sun.c, uSm: Sun.m, uSk: Sun.k, tSun: Sun.t }; } };
+export const EXTRA = `uniform vec4 uSd; uniform vec3 uSc; uniform mat4 uSm; uniform vec2 uSk; uniform highp sampler2DShadow tSun;
+float band(float x, float a, float b, float s){ return smoothstep(a-s,a+s,x)*(1.-smoothstep(b-s,b+s,x)); }
+float sunVis(vec3 p, vec3 n){ if(uSd.w<=0.) return 0.; float c=dot(n,uSd.xyz); if(c<=0.) return 0.;
+  float t=max(0.,(-.19-p.x)/uSd.x), s=.002+t*.0046, y=p.y+uSd.y*t, q=-(p.z+uSd.z*t), w=band(y,.47,2.29,s)*(band(q,1.24,2.64,s)+band(q,3.87,4.90,s)); if(w<.004) return 0.;
+  vec3 h=(uSm*vec4(p+n*.005+uSd.xyz*.004,1.)).xyz; vec2 r=uSk*(.0018+t*.0014);
+  return c*w*(2.*texture(tSun,h)+texture(tSun,h+vec3(r.x,r.y*.4,0.))+texture(tSun,h+vec3(-r.x*.4,r.y,0.))+texture(tSun,h+vec3(-r.x,-r.y*.4,0.))+texture(tSun,h+vec3(r.x*.4,-r.y,0.)))/6.; }
+uniform vec4 uX[3],uXd[3],uXc[3];
 vec3 extra(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<3;i++){ if(uX[i].w>0.){ vec3 l=uX[i].xyz-p; float d2=dot(l,l), d=sqrt(d2); l/=d; float w=clamp(1.-pow(d*uXc[i].w,4.),0.,1.), c=uXd[i].w>-1.5?smoothstep(uXd[i].w,mix(uXd[i].w,1.,.6),dot(-l,uXd[i].xyz)):1.; s+=uXc[i].rgb*(uX[i].w*w*w*c*max(dot(n,l),0.)/(pow(d2,.7)+.004)); } } return s; }`;
