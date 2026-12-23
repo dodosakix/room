@@ -38,7 +38,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
 <script>
 { const t=on=>document.body.classList.toggle('text',on); window.plain=t;
-  const bad=m=>{ if(!document.body.classList.contains('ready')){ console.error(m); t(true); } };
+  const bad=m=>{ if(!document.body.classList.contains('ready')){ console.error(m); t(true); document.body.classList.add('no3d'); } };
   addEventListener('unhandledrejection',e=>bad(e.reason)); addEventListener('error',e=>{ if(e.target&&e.target.tagName==='SCRIPT') bad('script '+e.target.src); else if(e.message) bad(e.message); },true); }
 </script>
 <script type="module" src="intro.js"></script>
