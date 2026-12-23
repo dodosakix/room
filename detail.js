@@ -121,10 +121,15 @@ export const SOFT = `
   #endif
   #ifdef SKIN
     { float th=step(.544,vMapUv.x)*step(vMapUv.x,.98)*step(vMapUv.y,.232)*step(.13,vMapUv.y); irrL=mix(irrL,vec3(dot(irrL,vec3(.33)))*vec3(1.04,1.,.95),.75*th); }   // teeth stay warm in the light of his screen
-    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.18)*vec3(1.03,.98,.97)*1.12+vec3(.020,.004,.001)*sqrt(max(irrL.r,0.))*uOn.x;
+    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.18)*vec3(1.03,.98,.97)*(1.12+.26*(1.-uOn.x))+vec3(.020,.004,.001)*sqrt(max(irrL.r,0.))*uOn.x;
   #endif
     irradiance+=irrL*PI; }
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  radiance+=getIBLRadiance(geometryViewDir,nQ,material.roughness)*clamp(dot(max(irrL-sunL,0.),vec3(1.2))*uRf+.06,0.,1.);
+  #ifdef SKIN
+  float shn=min(sampledDiffuseColor.a/.6,1.65)*mix(.10,1.,smoothstep(.06,.55,abs(dot(nQ,geometryViewDir))));   // the fourth channel of his picture: folds and stubble are matte, lips are not. what lies behind an edge is him, not the window
+  #else
+  const float shn=1.;
+  #endif
+  radiance+=getIBLRadiance(geometryViewDir,nQ,material.roughness)*clamp(dot(max(irrL-sunL,0.),vec3(1.2))*uRf+.06,0.,1.)*shn;
 #endif`;
