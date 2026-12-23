@@ -59,3 +59,5 @@ body:has(#album.on) #hint{opacity:0}
 @media(max-width:760px){#come{font-size:29px;gap:10px}#come svg{width:52px}#note{font-size:26px}#hint{font-size:25px}}
 .ix #hint,.ix #drift{opacity:0!important}
 .no3d #plain .btn{display:none}.no3d #plain .prose::before{content:'This browser can’t draw the 3D room, so here is the short version.';display:block;font-size:14px;color:#74747e;margin:0 0 18px}
+.pshot{display:block;margin:4px 0 20px;border-radius:12px;overflow:hidden;border:1px solid rgba(20,20,30,.12)}.pshot img{display:block;width:100%;height:auto;transition:transform .5s var(--ease)}.pshot:hover img{transform:scale(1.02)}
+.win .pshot{height:236px}.win .pshot img{margin-top:-2px}
