@@ -82,6 +82,9 @@ export const SOFT = `
 #if defined( RE_IndirectDiffuse )
   vec3 irrL, sunL, nQ=geometryNormal;
   { vec3 wo=inverseTransformDirection(normal,viewMatrix), mL=cub(vL1)*uS.x*uOn.x;
+  #ifdef HAIR
+    wo*=faceDirection; nQ*=faceDirection;   // both sides of a lock look outwards
+  #endif
   #ifdef QUILT
     vec3 nr=wo; float uq=(vWp.x-2.27)*nr.z-(vWp.z+4.60)*nr.x, sq=(vWp.y+.0065*sin(vWp.x*37.+vWp.z*23.+2.*sin(vWp.y*5.))+.0085*sin(vWp.z*19.-vWp.y*8.3+vWp.x*11.)+.0022*sin(uq*47.+vWp.y*31.)+.16*nr.x*(vWp.x-2.25))/.038, cq=floor(sq), fq=sq-cq-.5, near=1.-smoothstep(.22,.80,fwidth(sq)), eq=smoothstep(.12,.5,abs(fq));   // a down jacket: tubes of feathers between puckered lines of stitches
     vec3 up=normalize(vec3(0.,1.,0.)-wo*wo.y+1e-4), sd1=cross(up,wo); float pk=sin(uq*(190.+30.*sin(cq*7.3))+cq*2.4+3.*sin(uq*41.+cq))*.55+sin(uq*83.-cq*4.1)*.45, amp=.72+.28*sin(cq*12.99+uq*9.);
@@ -96,13 +99,29 @@ export const SOFT = `
   #else
     const float mS=1., mN=1.;
   #endif
-    sunL=uSc*sunVis(vWp,wo); irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint*mS+cub(vec3(vL2.y))*uS.z*uOn.z*uNite*mN+extra(vWp,wo)+sunL;
+    sunL=uSc*sunVis(vWp,wo);
+  #ifdef HAIR
+    sunL*=.55;
+  #endif
+    irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint*mS+cub(vec3(vL2.y))*uS.z*uOn.z*uNite*mN+extra(vWp,wo)+sunL;
   #ifndef SMOOTH
     vec3 wn=abs(wo); vec2 c=(wn.y>wn.x&&wn.y>wn.z?vWp.xz:wn.x>wn.z?vWp.zy:vWp.xy)*2600.; float fw=max(length(dFdx(c)),length(dFdy(c))), k=1.-smoothstep(.7,2.6,fw); irrL*=1.+k*.22*(sin(c.x)*sin(c.y)*.6+.4*sin(c.x+c.y));
     float nv=abs(dot(normal,geometryViewDir)); irrL*=1.+.35*pow(1.-min(nv,1.),3.);
   #endif
+  #ifdef HAIR
+    { vec3 th=normalize(vTg), vd=normalize(cameraPosition-vWp); float lk=floor(vMapUv.x*340.), sh=fract(lk*.61803)-.5+.35*(fract(lk*.1373)-.5);   // light runs along the hair, a little shifted from strand to strand
+      vec3 t1=normalize(th+wo*(.10+.40*sh)), t2=normalize(th-wo*(.16-.34*sh)); float up=smoothstep(.0,.5,1.-vMapUv.y)*(.35+1.3*fract(lk*.7548));
+      #define KK(L) { vec3 h=normalize(L+vd); float a=dot(t1,h), b=dot(t2,h); kk=vec3(.082,.080,.078)*pow(max(1.-a*a,0.),34.)+vec3(.040,.030,.024)*pow(max(1.-b*b,0.),9.); }
+      vec3 kk, sp; KK(normalize(vec3(1.362,1.34,-2.94)-vWp)) sp=mL*kk; KK(normalize(vec3(.80,1.046,-3.349)-vWp)) sp+=cub(vec3(vL2.x))*uS.y*uOn.y*uTint*kk; KK(normalize(vec3(-.05,1.45,-4.10)-vWp)) sp+=(cub(vec3(vL2.y))*uS.z*uOn.z*uNite+extra(vWp,wo)+sunL*.22)*kk;
+      reflectedLight.directSpecular+=sp*up*1.15; }
+  #endif
+  #ifdef EYES
+    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.72);
+    { vec3 rf=reflect(-normalize(cameraPosition-vWp),wo); float g=pow(max(dot(rf,normalize(vec3(-.05,1.72,-4.25)-vWp)),0.),900.)+pow(max(dot(rf,normalize(vec3(1.362,1.42,-2.94)-vWp)),0.),1400.)*uOn.x; reflectedLight.directSpecular+=vec3(1.,.98,.94)*g*min(3.2*dot(irrL,vec3(.33))+.02,.9); }   // one small glint each
+  #endif
   #ifdef SKIN
-    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.18)*vec3(1.03,.98,.97)+vec3(.020,.004,.001)*sqrt(max(irrL.r,0.))*uOn.x;
+    { float th=step(.544,vMapUv.x)*step(vMapUv.x,.98)*step(vMapUv.y,.232)*step(.13,vMapUv.y); irrL=mix(irrL,vec3(dot(irrL,vec3(.33)))*vec3(1.04,1.,.95),.75*th); }   // teeth stay warm in the light of his screen
+    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.18)*vec3(1.03,.98,.97)*1.12+vec3(.020,.004,.001)*sqrt(max(irrL.r,0.))*uOn.x;
   #endif
     irradiance+=irrL*PI; }
 #endif
