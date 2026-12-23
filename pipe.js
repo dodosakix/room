@@ -47,7 +47,7 @@ export const EXTRA = `uniform vec4 uSd; uniform vec3 uSc; uniform mat4 uSm; unif
 float band(float x, float a, float b, float s){ return smoothstep(a-s,a+s,x)*(1.-smoothstep(b-s,b+s,x)); }
 float sunVis(vec3 p, vec3 n){ if(uSd.w<=0.) return 0.; float c=dot(n,uSd.xyz); if(c<=0.) return 0.;
   float t=max(0.,(-.19-p.x)/uSd.x), s=.002+t*.0046, y=p.y+uSd.y*t, q=-(p.z+uSd.z*t), w=band(y,.47,2.29,s)*(band(q,1.24,2.64,s)+band(q,3.87,4.90,s)); if(w<.004) return 0.;
-  vec3 h=(uSm*vec4(p+n*(.0055+t*.0016)+uSd.xyz*.005,1.)).xyz; vec2 r=uSk*(.0034+t*.0030);   // the sun is not a point: the further the edge, the softer
+  vec3 h=(uSm*vec4(p+n*(.0065+t*.0018)+uSd.xyz*.006,1.)).xyz; vec2 r=uSk*(.0054+t*.0034);   // the sun is not a point: the further the edge, the softer
   vec3 a=vec3(r.x*.92,r.y*.38,0.), b=vec3(-r.x*.38,r.y*.92,0.), e=vec3(r.x*.23,r.y*.50,0.), f=vec3(-r.x*.50,r.y*.23,0.);
   return c*w*(1.5*texture(tSun,h)+1.25*(texture(tSun,h+e)+texture(tSun,h-e)+texture(tSun,h+f)+texture(tSun,h-f))+.9*(texture(tSun,h+a)+texture(tSun,h-a)+texture(tSun,h+b)+texture(tSun,h-b)))/10.1; }
 uniform vec4 uX[3],uXd[3],uXc[3];
