@@ -41,10 +41,10 @@ export const NORMAL = `vec3 nG = normal;
 #endif`;
 export const LIGHT = `
 #if defined( RE_IndirectDiffuse )
-  vec3 irrL;
+  vec3 irrL, irrE;   // irrE: without the sun, whose own shine is worked out apart
   { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite;
   #ifdef FUR
-    irrL=(mL+mS+mN+uSc*.50*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh);
+    irrL=(mL+mS+mN+uSc*.50*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh); irrE=irrL;
   #else
     vec3 gW=inverseTransformDirection(nG,viewMatrix), pW=inverseTransformDirection(normal,viewMatrix), V=inverseTransformDirection(geometryViewDir,viewMatrix);
     #if defined(DET) || defined(GRN)
@@ -54,7 +54,7 @@ export const LIGHT = `
     #ifdef NOSUN
       mN=min(mN,uNite*uOn.z*.026);
     #endif
-    irrL=mL+mS+mN+extra(vWp,pW);
+    irrL=irrE=mL+mS+mN+extra(vWp,pW);
     float nv=abs(dot(pW,V))+1e-4, sv=0.;
     #ifndef NOSUN
       sv=sunVis(vWp,pW);
@@ -74,21 +74,29 @@ export const LIGHT = `
   irradiance+=irrL*PI;
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrL,vec3(1.2))*uRf+.10,0.,1.);
+  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrE,vec3(1.2))*uRf+.10,0.,1.);
 #endif`;
 
 // the same lights for the pieces cut out of the scan and for my roommate, read from their corners. up close a fine weave stands in for what the scanner could not see
 export const SOFT = `
 #if defined( RE_IndirectDiffuse )
-  vec3 irrL;
+  vec3 irrL, sunL, nQ=geometryNormal;
   { vec3 wo=inverseTransformDirection(normal,viewMatrix), mL=cub(vL1)*uS.x*uOn.x;
-  #ifdef BONES
-    vec3 nr=normalize(vNr), ld=normalize(vec3(1.362,1.34,-2.94)-vWp), sd=normalize(vec3(.80,1.046,-3.349)-vWp), nd=normalize(vec3(-.05,1.35,-4.38)-vWp); mL*=clamp(1.+1.1*(dot(wo,ld)-dot(nr,ld)),.25,1.9);   // he turns, the lights stay where they are
+  #ifdef QUILT
+    vec3 nr=wo; float uq=(vWp.x-2.27)*nr.z-(vWp.z+4.60)*nr.x, sq=(vWp.y+.0065*sin(vWp.x*37.+vWp.z*23.+2.*sin(vWp.y*5.))+.0085*sin(vWp.z*19.-vWp.y*8.3+vWp.x*11.)+.0022*sin(uq*47.+vWp.y*31.)+.16*nr.x*(vWp.x-2.25))/.038, cq=floor(sq), fq=sq-cq-.5, near=1.-smoothstep(.22,.80,fwidth(sq)), eq=smoothstep(.12,.5,abs(fq));   // a down jacket: tubes of feathers between puckered lines of stitches
+    vec3 up=normalize(vec3(0.,1.,0.)-wo*wo.y+1e-4), sd1=cross(up,wo); float pk=sin(uq*(190.+30.*sin(cq*7.3))+cq*2.4+3.*sin(uq*41.+cq))*.55+sin(uq*83.-cq*4.1)*.45, amp=.72+.28*sin(cq*12.99+uq*9.);
+    wo=normalize(wo+near*(up*amp*clamp(1.25*fq/sqrt(max(1.-3.7*fq*fq,.10)),-1.3,1.3)+sd1*pk*eq*.30)); nQ=normalize((viewMatrix*vec4(wo,0.)).xyz); mL*=mix(.86,mix(.46,1.05,smoothstep(.5,.36,abs(fq)+.014*pk)),near);
+  #endif
+  #if defined(BONES)||defined(QUILT)
+    #ifdef BONES
+    vec3 nr=normalize(vNr);
+    #endif
+    vec3 ld=normalize(vec3(1.362,1.34,-2.94)-vWp), sd=normalize(vec3(.80,1.046,-3.349)-vWp), nd=normalize(vec3(-.05,1.35,-4.38)-vWp); mL*=clamp(1.+1.1*(dot(wo,ld)-dot(nr,ld)),.25,1.9);   // he turns, the lights stay where they are
     float mS=clamp(1.+1.2*(dot(wo,sd)-dot(nr,sd)),.12,1.9), mN=clamp(1.+.8*(dot(wo,nd)-dot(nr,nd)),.3,1.8);
   #else
     const float mS=1., mN=1.;
   #endif
-    irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint*mS+cub(vec3(vL2.y))*uS.z*uOn.z*uNite*mN+extra(vWp,wo)+uSc*sunVis(vWp,wo);
+    sunL=uSc*sunVis(vWp,wo); irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint*mS+cub(vec3(vL2.y))*uS.z*uOn.z*uNite*mN+extra(vWp,wo)+sunL;
   #ifndef SMOOTH
     vec3 wn=abs(wo); vec2 c=(wn.y>wn.x&&wn.y>wn.z?vWp.xz:wn.x>wn.z?vWp.zy:vWp.xy)*2600.; float fw=max(length(dFdx(c)),length(dFdy(c))), k=1.-smoothstep(.7,2.6,fw); irrL*=1.+k*.22*(sin(c.x)*sin(c.y)*.6+.4*sin(c.x+c.y));
     float nv=abs(dot(normal,geometryViewDir)); irrL*=1.+.35*pow(1.-min(nv,1.),3.);
@@ -99,5 +107,5 @@ export const SOFT = `
     irradiance+=irrL*PI; }
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrL,vec3(1.2))*uRf+.06,0.,1.);
+  radiance+=getIBLRadiance(geometryViewDir,nQ,material.roughness)*clamp(dot(max(irrL-sunL,0.),vec3(1.2))*uRf+.06,0.,1.);
 #endif`;
