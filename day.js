@@ -8,7 +8,8 @@ const SKY = [[-17, .42, .58, 1], [-10, .62, .86, 1.55], [-6, 1.9, 2.15, 3.7], [-
 const DAY = 864e5, W = [[1.24, 2.64], [3.87, 4.90]];
 export class Day {
   constructor({ R, scene, U, VIEW, snow, rain, open, quiet }) {
-    Object.assign(this, { R, scene, U, VIEW, snow, rain, open }); this.off = 0; this.go = null; this.t = Date.now(); this.name = 'now'; this.alt = -20; this.az = 0; this.q = 0; this.cloud = .15; this.fog = 0; this.dirty = 9; this.base = new T.Vector3(); this.sig = 1e9; this.boost = new T.Vector3(); this.sky = [0, 0];
+    Object.assign(this, { R, scene, U, VIEW, snow, rain, open }); this.off = 0; { const h = /[?&]time=([\d.]+)/.exec(location.search); if (h) { const f = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); this.off = (Math.min(24, +h[1]) - f.getHours() - f.getMinutes() / 60) * 36e5; } }   // ?time=20 opens the room at eight in the evening
+    this.go = null; this.t = Date.now() + this.off; this.name = 'now'; this.alt = -20; this.az = 0; this.q = 0; this.cloud = .15; this.fog = 0; this.dirty = 9; this.base = new T.Vector3(); this.sig = 1e9; this.boost = new T.Vector3(); this.sky = [0, 0];
     const w = quiet ? 1024 : 2048, h = w / 2, dt = new T.DepthTexture(w, h, T.UnsignedIntType); dt.compareFunction = T.LessEqualCompare; dt.minFilter = dt.magFilter = T.LinearFilter; this.rt = new T.WebGLRenderTarget(w, h, { depthTexture: dt, generateMipmaps: false }); Sun.t.value = dt;
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 9); this.cam.layers.set(1); this.cam.matrixAutoUpdate = false; this.mat = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false }); this.d = new T.Vector3(-1, 0, 0); { const o = R.getRenderTarget(); R.setRenderTarget(this.rt); R.clear(true, true, false); R.setRenderTarget(o); }   // the shadow picture has to exist before anything is drawn with it
   }
