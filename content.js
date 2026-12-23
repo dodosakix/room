@@ -20,10 +20,10 @@ export const posts = [{
 <p>Everything in here comes from those. The sizes are from the scan. The handwriting is my handwriting, and no letter is the same twice. The tapes in the drawer are the tapes in my drawer. The bear really does wear a mask.</p>
 <span class="hand">I still can't explain the bear.</span>
 <p>Almost none of it is a photo, though. Every object is a small 3D model written in code. The light was calculated once, slowly, and then painted onto the surfaces, which is why the room can run on a phone. The sun is the real one: if it is four in the afternoon in Amherst, it is four in the afternoon in here, and if it snows there, it snows outside my window.</p>
-<p>My roommate Leo is also real. He said yes. He has class in the morning, so please be quiet after nine.</p>
+<p>My roommate Leo is also real. He knows he’s in here. He has class in the morning, so please be quiet after nine.</p>
 <p>The idea comes from Felix Rieseberg, whose desk made me want one of my own. Mine is messier.</p>` }];
 
-export const likes = [['Films', 'Parasite, Knives Out, Eternal Sunshine of the Spotless Mind, Before Midnight'], ['Artists', 'Hokusai and Bernini. Water and marble that looks like water.'], ['Cameras', 'Fujifilm X-T30 II, Canonet QL17'], ['Radio', 'WMUA 91.1, from the basement of a building I walk past every day'], ['Team', 'Beşiktaş, unfortunately and forever']];
+export const likes = [['Films', 'Parasite, Knives Out, Eternal Sunshine of the Spotless Mind, Before Midnight'], ['Artists', 'Hokusai and Bernini. Water and marble that looks like water.'], ['Cameras', 'Fujifilm X-T30 II, Canonet QL17'], ['Radio', 'WMUA 91.1, the student station. It’s on the boombox.'], ['Team', 'Beşiktaş, unfortunately and forever']];
 
 export const trash = [['sleep schedule.xlsx', 'never opened'], ['essay_final_FINAL_2.docx', 'was not final'], ['untitled folder 14', 'contains untitled folder 15'], ['room before the photos.jpg', 'deleted for everyone’s safety'], ['orange_v1.glb', 'looked like a planet'], ['roommate_v1.glb', 'looked like a pillow with a hoodie']];
 
