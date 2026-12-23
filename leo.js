@@ -4,7 +4,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, 
 // his joints while he sits: x is his left, y up, z towards the desk
 const N0 = V(0, 1.1132, .2292), H0 = V(0, 1.1846, .3023), S0 = V(.2034, 1.0137, .1963), E0 = V(.2621, .7625, .2535), W0 = V(.0998, .8362, .4534), EAR = V(0, 1.2052, .3117), L1 = S0.distanceTo(E0), L2 = E0.distanceTo(W0);
 const CLASS = { 1: [[9.08, 9.92], [11.25, 12.08], [14.5, 15.75]], 2: [[10, 11.25], [13, 14.25]], 3: [[9.08, 9.92], [11.25, 12.08]], 4: [[10, 11.25], [13, 14.25], [16, 17]], 5: [[9.08, 9.92], [11.25, 12.08]] }, FOOD = [[12.25, 12.9], [17.7, 18.4]];
-const SAY = ['one second. ranked', 'this is fries', 'what’s up', 'did you move my charger?', 'he’s not here. he’s never here', 'you can sit on the beanbag', 'I have an exam. I also have this game'], DIED = ['I died because of you', 'great. dead again', 'that was lag'], NO = ['he can’t hear you. headphones', 'no answer', 'he did hear you. he’s just busy'], SLEEP = ['five more minutes', 'mmh', 'is it six?', 'no'];
+const SAY = [{ game: 'one second. ranked', code: 'one second. it almost works', study: 'one second. one more page', video: 'one second. it’s the good part' }, 'this is fries', 'what’s up', 'did you move my charger?', 'he’s not here. he’s never here', 'you can sit on the beanbag', { game: 'I have an exam. I also have this game', code: 'I have an exam. I also have this bug', study: 'I have an exam. quiz me later', video: 'I have an exam. this is my break' }], DIED = ['I died because of you', 'great. dead again', 'that was lag'], NO = ['he can’t hear you. headphones', 'no answer', 'he did hear you. he’s just busy'], SLEEP = ['five more minutes', 'mmh', 'is it six?', 'no'];
 
 export function roomie(X) {
   const { S, DAY, B, BONE, groups, snd, cam, bubble, hint, find, calm, scr, once } = X, g = groups.leo, bed = groups.leos, ph = groups.lphones, me = { at: '', act: 'game', screen: null }; if (!g) return { step() { }, click() { }, sleepy() { }, react() { }, at: 'desk', status: () => ({ at: 'desk' }) };
@@ -29,7 +29,7 @@ export function roomie(X) {
   function play(kind, text) { seq = { kind, t: 0, text, said: 0, T: LEN[kind] }; }
   function click() {
     find('mate'); if (me.at !== 'desk') return; if (seq) return; n++; const r = n % 5; if (r === 3) { play('no', NO[(n / 5 | 0) % NO.length]); return; } if (r === 0 && me.act === 'game') { play('died', DIED[(n / 5 | 0) % DIED.length]); me.screen?.die?.(); return; }
-    const s = SAY[(click.i = (click.i ?? -1) + 1) % SAY.length]; play(s.includes('fries') ? 'shirt' : 'talk', s);
+    const w = SAY[(click.i = (click.i ?? -1) + 1) % SAY.length], s = w[me.act] || w.game || w; play(s.includes('fries') ? 'shirt' : 'talk', s);
   }
   function react(text) { if (me.at === 'desk') { if (!seq || seq.kind === 'no') play('talk', text); return true; } return false; }
   function sleepy() { find('mate'); if (!once('leos', 2.8, t => { const k = Math.sin(t * Math.PI); bed.rotation.z = -.035 * k * Math.sin(t * 9); bed.position.y = bed.userData.p.y + .006 * k; }, () => { bed.rotation.set(0, 0, 0); bed.position.copy(bed.userData.p); })) return; snd.play1(sleepy.n % 2 ? 'yawn' : 'cloth', { at: bed.position, p: .8 }); const w = V().copy(bed.userData.p).add(V(.02, .42, .12)); bubble(w, SLEEP[(sleepy.n = (sleepy.n || 0) + 1) % SLEEP.length]); }
