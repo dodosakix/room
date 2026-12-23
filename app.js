@@ -402,7 +402,7 @@ function airStep(dt) { if (sashA === sashT && !sashA) return; const w = sashT ? 
 // ------------------------------------------------------------------ the two grey blinds: drag them, or click to send them up or down
 const BL = [['1', .125, .589, .74], ['2', .476, .816, .26]].map(([n, d, max, w]) => ({ n, d, goal: d, max, w, d0: d, L: 1.765 }));
 const openness = () => BL.reduce((a, b) => a + b.w * (1 - .90 * b.d), 0), OPEN0 = openness();
-function hang(b) { const y = (1 - b.d) * b.L; for (const k of ['shade', 'pull']) { const g = groups[k + b.n]; if (g) g.position.y = g.userData.p.y + (k === 'shade' ? y : (b.d - b.d0) * .06); } }
+function hang(b) { const y = (1 - b.d) * b.L; for (const k of ['shade', 'pull']) { const g = groups[k + b.n]; if (g) { g.position.y = g.userData.p.y + (k === 'shade' ? y : (b.d - b.d0) * .06); if (k === 'shade') g.position.x = g.userData.p.x + .012 * Math.min(1, Math.max(0, (b.d - .2) * 6)); } } }   // lowered, it hangs clear of the window handles
 function blind(n) { const b = BL[+n - 1]; b.goal = b.d > b.max * .55 ? .045 : b.max; snd.roll(true); find('blinds'); }
 function blindStep(dt) { for (const b of BL) if (b.d !== b.goal) { b.d = Math.abs(b.d - b.goal) < .002 ? b.goal : lerp(b.d, b.goal, 1 - Math.exp(-dt * (b.held ? 22 : 3.4))); hang(b); DAY.dirty = 2; } }
 for (const b of BL) hang(b);
