@@ -77,9 +77,12 @@ export const SOFT = `
   vec3 irrL;
   { vec3 wo=inverseTransformDirection(normal,viewMatrix), mL=cub(vL1)*uS.x*uOn.x;
   #ifdef BONES
-    vec3 ld=normalize(vec3(1.362,1.34,-2.94)-vWp); mL*=clamp(1.+1.1*(dot(wo,ld)-dot(normalize(vNr),ld)),.25,1.9);
+    vec3 nr=normalize(vNr), ld=normalize(vec3(1.362,1.34,-2.94)-vWp), sd=normalize(vec3(.80,1.046,-3.349)-vWp), nd=normalize(vec3(-.05,1.35,-4.38)-vWp); mL*=clamp(1.+1.1*(dot(wo,ld)-dot(nr,ld)),.25,1.9);   // he turns, the lights stay where they are
+    float mS=clamp(1.+1.2*(dot(wo,sd)-dot(nr,sd)),.12,1.9), mN=clamp(1.+.8*(dot(wo,nd)-dot(nr,nd)),.3,1.8);
+  #else
+    const float mS=1., mN=1.;
   #endif
-    irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint+cub(vec3(vL2.y))*uS.z*uOn.z*uNite+extra(vWp,wo)+uSc*sunVis(vWp,wo);
+    irrL=mL+cub(vec3(vL2.x))*uS.y*uOn.y*uTint*mS+cub(vec3(vL2.y))*uS.z*uOn.z*uNite*mN+extra(vWp,wo)+uSc*sunVis(vWp,wo);
   #ifndef SMOOTH
     vec3 wn=abs(wo); vec2 c=(wn.y>wn.x&&wn.y>wn.z?vWp.xz:wn.x>wn.z?vWp.zy:vWp.xy)*2600.; float fw=max(length(dFdx(c)),length(dFdy(c))), k=1.-smoothstep(.7,2.6,fw); irrL*=1.+k*.22*(sin(c.x)*sin(c.y)*.6+.4*sin(c.x+c.y));
     float nv=abs(dot(normal,geometryViewDir)); irrL*=1.+.35*pow(1.-min(nv,1.),3.);
