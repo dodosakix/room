@@ -122,7 +122,7 @@ export const SOFT = `
   #endif
   #ifdef SKIN
     { float th=step(.544,vMapUv.x)*step(vMapUv.x,.98)*step(vMapUv.y,.232)*step(.13,vMapUv.y); irrL=mix(irrL,vec3(dot(irrL,vec3(.33)))*vec3(1.04,1.,.95),.75*th); }   // teeth stay warm in the light of his screen
-    { float sl=dot(irrL,vec3(.32,.52,.16)), sk1=clamp(sl/mix(.16,.42,uOn.x),.05,1.); irrL=mix(irrL,vec3(sl),.52)*vec3(1.05,.965,.915)*pow(vec3(sk1),vec3(-.06,.04,.09))*mix(1.16,.68,uOn.x); }   // shade on skin is warm, never blue
+    { float sl=dot(irrL,vec3(.32,.52,.16)), sk1=clamp(sl/mix(.16,.42,uOn.x),.05,1.); irrL=mix(irrL,vec3(sl),.52)*vec3(1.055,.968,.868)*pow(vec3(sk1),vec3(-.06,.04,.09))*mix(1.16,.68,uOn.x); }   // shade on skin is warm, never blue
   #endif
     irradiance+=irrL*PI; }
 #endif
