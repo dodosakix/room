@@ -109,12 +109,12 @@ export const SOFT = `
     float nv=abs(dot(normal,geometryViewDir)); irrL*=1.+.35*pow(1.-min(nv,1.),3.);
   #endif
   #ifdef HAIR
-    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.55);
+    irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),.82)*mix(2.1,1.08,uOn.x);
     { vec3 th=normalize(vTg), vd=normalize(cameraPosition-vWp); float lk=floor(vMapUv.x*340.), sh=fract(lk*.61803)-.5+.35*(fract(lk*.1373)-.5);   // light runs along the hair, a little shifted from strand to strand
       vec3 t1=normalize(th+wo*(.10+.40*sh)), t2=normalize(th-wo*(.16-.34*sh)); float up=smoothstep(.0,.5,1.-vMapUv.y)*(.35+1.3*fract(lk*.7548));
       #define KK(L) { vec3 h=normalize(L+vd); float a=dot(t1,h), b=dot(t2,h); kk=vec3(.082,.080,.078)*pow(max(1.-a*a,0.),34.)+vec3(.040,.030,.024)*pow(max(1.-b*b,0.),9.); }
       vec3 kk, sp; KK(normalize(vec3(1.362,1.34,-2.94)-vWp)) sp=mL*kk; KK(normalize(vec3(.80,1.046,-3.349)-vWp)) sp+=cub(vec3(vL2.x))*uS.y*uOn.y*uTint*kk; KK(normalize(vec3(-.05,1.45,-4.10)-vWp)) sp+=(cub(vec3(vL2.y))*uS.z*uOn.z*uNite+extra(vWp,wo)+sunL*.22)*kk;
-      reflectedLight.directSpecular+=sp*up*.60; hMax=.03+.35*dot(irrL,vec3(.33)); }   // dark hair never flashes
+      reflectedLight.directSpecular+=sp*up*mix(.80,.46,uOn.x); hMax=.03+.35*dot(irrL,vec3(.33)); }   // dark hair never flashes
   #endif
   #ifdef EYES
     irrL=mix(irrL,vec3(dot(irrL,vec3(.33))),mix(.94,.80,uOn.x))*mix(vec3(1.15,1.,.90)*2.05,vec3(1.10,1.,.95)*1.12,uOn.x)*(1.-.40*smoothstep(-.12,.24,vEy.y/.0105))*(1.-.72*smoothstep(.12,.30,vEy.y/.0105))*(1.-.42*smoothstep(.45,.90,abs(vEy.x)/.0105));   // the lid and its lashes shade the ball
