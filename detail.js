@@ -92,9 +92,8 @@ export const SOFT = `
     wo*=faceDirection; nQ*=faceDirection;   // both sides of a lock look outwards
   #endif
   #ifdef QUILT
-    vec3 nr=wo; float uq=(vWp.x-2.27)*nr.z-(vWp.z+4.60)*nr.x, sq=(vWp.y+.0065*sin(vWp.x*37.+vWp.z*23.+2.*sin(vWp.y*5.))+.0085*sin(vWp.z*19.-vWp.y*8.3+vWp.x*11.)+.0022*sin(uq*47.+vWp.y*31.)+.16*nr.x*(vWp.x-2.25))/.038, cq=floor(sq), fq=sq-cq-.5, near=1.-smoothstep(.22,.80,fwidth(sq)), eq=smoothstep(.12,.5,abs(fq));   // a down jacket: tubes of feathers between puckered lines of stitches
-    vec3 up=normalize(vec3(0.,1.,0.)-wo*wo.y+1e-4), sd1=cross(up,wo); float pk=sin(uq*(190.+30.*sin(cq*7.3))+cq*2.4+3.*sin(uq*41.+cq))*.55+sin(uq*83.-cq*4.1)*.45, amp=.72+.28*sin(cq*12.99+uq*9.);
-    wo=normalize(wo+near*(up*amp*clamp(1.25*fq/sqrt(max(1.-3.7*fq*fq,.10)),-1.3,1.3)+sd1*pk*eq*.30)); nQ=normalize((viewMatrix*vec4(wo,0.)).xyz); mL*=mix(.86,mix(.46,1.05,smoothstep(.5,.36,abs(fq)+.014*pk)),near);
+    vec3 nr=wo; { vec2 ux=dFdx(vMapUv), uy=dFdy(vMapUv); float k=1.-smoothstep(.35,1.4,max(length(ux),length(uy))*256.);   // nylon puckers along every seam. the tubes themselves are real
+      if(k>0.){ float h=qh(vMapUv); vec2 dh=vec2(qh(vMapUv+ux)-h,qh(vMapUv+uy)-h)*k; vec3 Px=dFdx(vWp), Py=dFdy(vWp), r1=cross(Py,wo), r2=cross(wo,Px); float de=dot(Px,r1); wo=normalize(abs(de)*wo-sign(de)*(dh.x*r1+dh.y*r2)); nQ=normalize((viewMatrix*vec4(wo,0.)).xyz); } }
   #endif
   #if defined(BONES)||defined(QUILT)
     #ifdef BONES
@@ -156,6 +155,9 @@ export const SOFT = `
   #endif
   radiance+=getIBLRadiance(geometryViewDir,nQ,material.roughness)*clamp(dot(max(irrL-sunL,0.),vec3(1.2))*uRf+.06,0.,1.)*shn;
 #endif`;
+
+// how high the cloth of the jacket stands: left half of its picture is quilted, the right half is the plain outer cloth
+export const QH = `float qh(vec2 u){ if(u.x>.5) return .0005*sin(u.x*170.+5.*sin(u.y*23.))*sin(u.y*61.+3.*sin(u.x*31.)); float s=(1.-u.y)*32., f=abs(fract(s)-.5)*2., x=u.x/1.05, c=floor(s), e=smoothstep(.30,.92,f)*(1.-smoothstep(.95,1.,f)); return e*.00060*(sin(x*430.+c*2.4+2.*sin(x*97.+c))+.6*sin(x*247.-c*4.1))-.0009*smoothstep(.90,1.,f)+.00020*sin(x*160.+c*7.)*sin(s*9.); }\n`;
 
 // his eyes: the iris lies three millimetres behind a clear, rounder front
 export const LOOK = `vec4 sampledDiffuseColor;
