@@ -71,6 +71,10 @@ export class Sound {
   paper() { this.play1(Math.random() < .6 ? 'paper' : 'crinkle', { r: rnd(.9, 1.15), p: .8 }); }
   brew(at) { this.play1('coffee', { at, p: 1.1 }); }
   wave() { this.play1('spoon', { p: .8 }); if (!this.ctx) return; const t = this.ctx.currentTime, b = this.hiss(t + .2, 2.6, .12, 'bandpass', 380, .6, .9); b.frequency.linearRampToValueAtTime(1500, t + 1.0); b.frequency.linearRampToValueAtTime(300, t + 3.2); }
+  air(v) {   // paper in the wind
+    if (!this.ctx || !v && !this.aw) return; const c = this.ctx, t = c.currentTime; if (!this.aw) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = .8; g.gain.value = 0; s.connect(b).connect(g).connect(this.fx); s.start(); this.aw = { b, g }; }
+    this.aw.g.gain.setTargetAtTime(v ? Math.min(.06, .006 + .011 * v * v) : 0, t, .08); this.aw.b.frequency.setTargetAtTime(380 + v * 430, t, .1);
+  }
   whoosh() { if (!this.ctx) return; const t = this.ctx.currentTime; this.hiss(t, 1.4, .07, 'bandpass', 520, .7, .3); }
   foot() { const k = this.fk = ((this.fk || 0) + 1) % 4; k % 2 ? this.play1('step', { r: rnd(.88, 1.1), p: .55 }) : this.play1('foot', { from: k ? .05 : .72, dur: .5, r: rnd(.9, 1.1), p: .55 }); }
   horn() { this.play1('horn', { r: 1.25, p: .8 }); }
