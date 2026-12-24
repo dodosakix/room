@@ -2,9 +2,9 @@
 import * as T from 'three';
 import { Sun, EXTRA } from './pipe.js'; import { inside } from './load.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
-const C = .04, O = [-.26, .44, 0], N = [90, 133, 66], SKIP = /^(car|cw\d|glass|sash|shade\d|pull\d|blcard\d|cass|leos?|chain|lphones|phone|note\d|dart|bk\d|fdoorT?|door|drawer|tape\d|cd\d|tapedoor|cdlid)$/;
+const C = .04, O = [-.26, .44, 0], N = [90, 133, 66], SKIP = /^(car|cw\d|glass|sash|shade\d|pull\d|blcard\d|cass|leo[sb]?|chain|lphones|phone|note\d|dart|bk\d|fdoorT?|door|drawer|tape\d|cd\d|tapedoor|cdlid)$/;
 const REST = { p: [-.015, 1.850, .5365], yaw: 1.15, pit: .10, rol: .40 }, FROM = { p: [.98, 1.62, 1.44], yaw: -.066, pit: -.03, rol: 0 }, SASH = [2.215, 2.578, .955, 2.215];
-const WHAT = { leo: 'Leo', lphones: 'Leo', leos: 'Leo', shade: 'the lamp', lmon: 'Leo’s monitor', llap: 'Leo’s laptop', laptop: 'my laptop', screenL: 'my screen', screenR: 'my other screen', dog: 'the dog', doghead: 'the dog', bear: 'the bear', bearhead: 'the bear', otter: 'the otter', otterhead: 'the otter', bird: 'the cardinal', coffee: 'the coffee machine', mug: 'my tea', bottle: 'my bottle', fan: 'the fan', fanhead: 'the fan', star: 'the star', fairy: 'the fairy lights', frame: 'the gold frame', camera: 'my camera', goose: 'Leo’s lamp', shade1: 'the blind', shade2: 'the blind', fdoor: 'the fridge', fdoorT: 'the freezer', door: 'the door', mwwin: 'the microwave', flask: 'Leo’s water', ring: 'the air purifier' };
+const WHAT = { leo: 'Leo', lphones: 'Leo', leos: 'Leo', leob: 'Leo', bage: 'Leo’s sleeping bag', shade: 'the lamp', lmon: 'Leo’s monitor', llap: 'Leo’s laptop', laptop: 'my laptop', screenL: 'my screen', screenR: 'my other screen', dog: 'the dog', doghead: 'the dog', bear: 'the bear', bearhead: 'the bear', otter: 'the otter', otterhead: 'the otter', bird: 'the cardinal', coffee: 'the coffee machine', mug: 'my tea', bottle: 'my bottle', fan: 'the fan', fanhead: 'the fan', star: 'the star', fairy: 'the fairy lights', frame: 'the gold frame', camera: 'my camera', goose: 'Leo’s lamp', shade1: 'the blind', shade2: 'the blind', fdoor: 'the fridge', fdoorT: 'the freezer', door: 'the door', mwwin: 'the microwave', flask: 'Leo’s water', ring: 'the air purifier' };
 export function flyer(X) {
   const { air, S, U, DAY, LEO, snd, hint, find, held, cam, cur, scene, hits, STAT, groups, ease, ui, zone, fan, open, KEY = 'derin-plane-ft' } = X, F = { on: false, st: 'rest', p: V(...REST.p), yaw: REST.yaw, pit: REST.pit, rol: REST.rol, v: 0, d: 0, t: 0, out: 0, n: 0, best: 0, sx: 0, sy: 0, k: 1 }; try { F.best = +localStorage.getItem(KEY) || 0; } catch { }
 
@@ -31,7 +31,7 @@ export function flyer(X) {
   }
   const work = ms => { if (vox) return; job ??= build(); const t = performance.now(); while (!vox && (ms < 0 || performance.now() - t < ms)) job.next(); };
   const full = (x, y, z) => { if (x > 3.27 || y < .52 || y > 5.65 || z < .012 || z > 2.60) return true; const i = Math.floor((x - O[0]) / C), j = Math.floor((y - O[1]) / C), k = Math.floor(z / C); return i >= 0 && j >= 0 && i < N[0] && j < N[1] && k < N[2] && !!vox?.[(k * N[1] + j) * N[0] + i]; };
-  const leo = (x, y, z) => LEO.at === 'desk' ? Math.hypot(x - .84, y - 3.79, z - 1.22) < .165 || z < 1.10 && z > .5 && Math.hypot(x - .84, y - 3.98 + (z - .5) * .20) < .20 : LEO.at === 'bed' && x > .42 && x < 2.0 && Math.hypot(y - 5.0, (z - 1.22) * 1.2) < .19;
+  const leo = (x, y, z) => LEO.at === 'desk' ? Math.hypot(x - .84, y - 3.79, z - 1.22) < .165 || z < 1.10 && z > .5 && Math.hypot(x - .84, y - 3.98 + (z - .5) * .20) < .20 : LEO.at === 'bed' && !LEO.bag && x > .42 && x < 2.0 && Math.hypot(y - 5.0, (z - 1.22) * 1.2) < .19;
   const under = (x, y, z) => { let k = z; while (k > .01 && !full(x, y, k)) k -= C; return Math.max(0, k <= .01 ? 0 : (Math.floor(k / C) + 1) * C); };
 
   // ---- how it sits in the air

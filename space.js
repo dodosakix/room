@@ -37,4 +37,4 @@ export class Space {
   load(b) { let o = 0; for (const M of [this.walk, this.car]) { for (let i = 0; i < M.m.length; i++) M.m[i] = b[o + (i >> 3)] >> (i & 7) & 1; o += Math.ceil(M.m.length / 8); } this.done(); }   // the same map, worked out while the site was built
   done() { this.walk.done(sx0, sy0); this.walk.room(.170, sx0, sy0); this.car.done(2.08, 2.42); }
 }
-export const LOOSE = /^(car|cw\d|glass|sash|shade\d|pull\d|blcard\d|cass|leos|chain|lphones|phone|note\d)$/;   // things that are not in anybody's way
+export const LOOSE = /^(car|cw\d|glass|sash|shade\d|pull\d|blcard\d|cass|leos|leob|chain|lphones|phone|note\d)$/;   // things that are not in anybody's way

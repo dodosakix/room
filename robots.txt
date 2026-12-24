@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://derinyagizgollu.com/sitemap.xml
