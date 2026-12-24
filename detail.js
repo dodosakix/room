@@ -37,7 +37,7 @@ export const NORMAL = `vec3 nG = normal;
 #endif
 #ifdef GRN
 { float rq=vColor.a, am=smoothstep(.24,.5,rq); vec3 wn=inverseTransformDirection(normal,viewMatrix), an=abs(wn); bool wl=rq>.8; bool X=an.x>an.y&&an.x>an.z, Y=!X&&an.y>an.z;
-  vec2 gu=X?vWp.zy:Y?vWp.xz:vWp.xy; vec4 gs=texture2D(tDet,gu*(wl?5.6:19.))*2.-1.; vec2 s=(wl?gs.rg*.085:gs.ba*.060)*am; vec3 g=X?vec3(0.,s.y,s.x):Y?vec3(s.x,0.,s.y):vec3(s.x,s.y,0.); normal=normalize(normal-(viewMatrix*vec4(g,0.)).xyz); }
+  vec2 gu=X?vWp.zy:Y?vWp.xz:vWp.xy; vec4 gs=texture2D(tDet,gu*(wl?9.:19.))*2.-1.; vec2 s=(wl?gs.rg*.030:gs.ba*.060)*am; vec3 g=X?vec3(0.,s.y,s.x):Y?vec3(s.x,0.,s.y):vec3(s.x,s.y,0.); normal=normalize(normal-(viewMatrix*vec4(g,0.)).xyz); }
 #endif`;
 export const LIGHT = `
 #if defined( RE_IndirectDiffuse )

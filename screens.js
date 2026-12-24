@@ -5,7 +5,7 @@ export function screens() {
   const F = '"Instrument Sans", system-ui, sans-serif', S = { m: {}, s: {}, now: '', at: () => new Date(), hole: null };
   const surf = (n, w, h, k) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.MeshBasicMaterial({ map: t, toneMapped: false }); m.color.setScalar(k); m.userData.k = k; S.m[n] = m; return S.s[n] = { c, g, t, w, h, m }; };
   const L = surf('scrL', 800, 500, 1.15), Rr = surf('scrR', 800, 500, 1.15), K = surf('clock', 384, 128, 1.9), P = surf('lcd', 512, 112, .55), N = surf('lcd2', 256, 188, .5), W = surf('mwdisp', 256, 256, 1.5), Ph = surf('scrF', 330, 706, 1.1); surf('scrM', 900, 530, 1.05); surf('scrP', 640, 410, 1.0);
-  const zone = (z, o) => new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', ...o }).format(S.at()), NY = 'America/New_York', IS = 'Europe/Istanbul';
+  const FM = {}, zone = (z, o) => (FM[z + (o ? JSON.stringify(Object.keys(o)) : '')] ??= new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', ...o })).format(S.at()), NY = 'America/New_York', IS = 'Europe/Istanbul';
 
   // ---- left screen: here and home, the sun's way across the day, and what is playing
   let last = -1; S.leo = ''; S.sun = [0, 0];
@@ -45,7 +45,7 @@ export function screens() {
   S.count = n => { const { g, w, h } = W; g.fillStyle = '#04080a'; g.fillRect(0, 0, w, h); g.fillStyle = n === null ? '#3f7f6c' : '#8ff5cf'; g.textAlign = 'center'; g.font = `600 78px ${F}`; g.fillText(n === null ? zone(NY) : '0:0' + n, w / 2, 154); W.t.needsUpdate = true; S.cooking = n !== null; };
 
   S.all = Object.values(S.m);
-  let sec = -1, ln = 0; S.tick = (t, s) => { const mn = zone(NY); if (mn !== last) { last = mn; clocks(0); clock(); S.phone(); { const e = document.querySelector('#osclock'); if (e) e.textContent = mn; } if (!S.cooking) S.count(null); } if (s.playing && t - sec > .09) { sec = t; clocks(s.level()); if (++ln % 3 === 0) S.lcd(s); } else if (!s.playing && S.now) { S.lcd(s); clocks(0); } };
+  let sec = -1, ln = 0, chk = -9; S.tick = (t, s) => { let mn; if (last === -1 || t < chk || t - chk > .25) { chk = t; mn = zone(NY); } if (mn && mn !== last) { last = mn; clocks(0); clock(); S.phone(); { const e = document.querySelector('#osclock'); if (e) e.textContent = mn; } if (!S.cooking) S.count(null); } if (s.playing && t - sec > .09) { sec = t; clocks(s.level()); if (++ln % 3 === 0) S.lcd(s); } else if (!s.playing && S.now) { S.lcd(s); clocks(0); } };
   S.lcd({ playing: false, track: -1 }); S.note(0); S.count(null); S.redo = () => { last = -1; };
   document.fonts?.load(`600 30px ${F}`).then(() => { last = -1; S.lcd({ playing: false, track: -1 }); S.note(0); });
   return S;

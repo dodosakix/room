@@ -2,7 +2,7 @@
 const F = '"Instrument Sans", system-ui, sans-serif', TAU = Math.PI * 2, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const G = { l: 218, r: 682, t: 96, b: 270 }, SPOT = [450, 462], BEST = 4;
 export function goal(X) {
-  const { S, scr, snd, find, hint, LEO, groups, hit } = X, C = scr.s.scrM, { g, w, h } = C, st = { on: false, mode: 'idle', t: 0, a: [450, 180], p: 0, hold: false, shots: [], kx: 0, ky: 0, ka: 0, flash: 0, jump: 0 }; let bg = null, scrm = null, still = 0;
+  const { S, scr, snd, find, hint, LEO, groups, hit } = X, C = scr.s.scrM, { g, w, h } = C, st = { on: false, mode: 'idle', t: 0, a: [450, 180], p: 0, hold: false, shots: [], kx: 0, ky: 0, ka: 0, flash: 0, jump: 0 }; let bg = null, scrm = null, still = 0, lazy = 0;
   const at = () => groups.lmon?.position, play = (n, o) => snd.play1(n, { at: at(), ...o });
   function back() {   // the stadium, drawn once
     const c = document.createElement('canvas'); c.width = w; c.height = h; const q = c.getContext('2d'); let a = q.createLinearGradient(0, 0, 0, 300); a.addColorStop(0, '#070b18'); a.addColorStop(1, '#13203f'); q.fillStyle = a; q.fillRect(0, 0, w, h);
@@ -50,7 +50,7 @@ export function goal(X) {
       if (st.hold) { st.p += dt / 1.05; if (st.p >= 1) { st.p = 1; st.hold = false; shoot(); } } if (st.net) { st.net.t += dt; st.net.k *= Math.exp(-dt * 1.6); if (st.net.k < .02) st.net = null; } st.jump = Math.max(0, st.jump - dt * .5); if (st.wt > 0) st.wt -= dt;
       const b = st.b; if (st.mode === 'fly' && b) { b.t = (b.t || 0) + dt; b.u = Math.min(1, b.t / b.T); const u = b.u, e = 1 - (1 - u) ** 1.35; b.x = lerp(SPOT[0], b.tx, e) + Math.sin(u * Math.PI) * b.cv; b.y = lerp(SPOT[1], b.ty, e) - Math.sin(u * Math.PI) * (26 + (G.b - b.ty) * .16); b.r = lerp(21, 10.5, e); b.rot += b.sp * dt; st.dk = ss(st.kd, st.kd + .42, b.t); if (u >= 1) done(); }
       else if (st.mode === 'after') { st.t += dt; if (b) { if (b.res === 'goal') { b.y = Math.min(G.b - 9, b.y + dt * 150 * st.t); b.x += (450 - b.x) * dt * .1; } else if (b.res === 'out') { b.y -= dt * 90; b.r *= 1 - dt; } else { b.x += (b.tx > 450 ? 1 : -1) * dt * 160; b.y = Math.min(G.b + 26, b.y + dt * 260 * st.t); b.rot += dt * 8; } } if (st.t > 1.65) { if (st.shots.length >= 5) { const n = st.shots.filter(Boolean).length; st.mode = 'idle'; st.last = n > BEST ? 'five of five. Leo must never know' : n === BEST ? 'four. same as Leo' : `${['none', 'one', 'two', 'three'][n]} of five. Leo would laugh`; } else { st.mode = 'aim'; st.dk = 0; st.kx = 0; st.b = null; } } }
-      paint(t);
+      if (st.mode === 'idle' && !st.net && !(st.wt > 0) && !(st.jump > 0) && lazy++ % 5) return; paint(t);      // nothing but the keeper moves: a dozen pictures a second will do
     },
   };
 }
