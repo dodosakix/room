@@ -1,9 +1,10 @@
 // The drawer of tapes under the desk, and the boombox that plays them.
+import * as T from 'three';
 import { ALBUMS, STATIONS, apple, spotify } from './music.js';
 
 export const names = [...Array(9).keys()].map(i => 'tape' + i).concat('cd0', 'cd1', 'cd2');
 export function deck(X) {
-  const { T, S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex, kid } = X;
+  const { S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex, kid } = X;
   const V = () => new T.Vector3(), Q = () => new T.Quaternion(), ax = new T.Vector3(1, 0, 0), up = new T.Vector3(0, 1, 0), OUT = .350, inside = ['drawer', 'player', ...names];
   const D = { k: 0, goal: 0 }, H = { n: null, i: -1, k: 0, goal: 0 }, door = { a: 0, goal: 0 }, lid = { a: 0, goal: 0 }, key = {}; let inn = -1, busy = false, spin = 0, drop = null, rec = 0, told = false;
   const box = $('#album'), RY = Q(), RX = Q(), IY = Q(), q1 = Q(), q2 = Q(), v1 = V(), v2 = V(), v3 = V(), R0 = group('tapedoor').userData.r, nrm = new T.Vector3(Math.sin(R0) * .56, .83, Math.cos(R0) * .56), front = new T.Vector3(Math.sin(R0), 0, Math.cos(R0));

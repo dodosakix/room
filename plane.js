@@ -1,6 +1,6 @@
 // A paper plane with Leo's name on it. Throw it and steer. Nose down is fast, nose up is slow, too slow and it drops. An open window counts as out.
 import * as T from 'three';
-import { Sun, EXTRA } from './pipe.js';
+import { Sun, EXTRA } from './pipe.js'; import { inside } from './load.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const C = .04, O = [-.26, .44, 0], N = [90, 133, 66], SKIP = /^(car|cw\d|glass|sash|shade\d|pull\d|blcard\d|cass|leos?|chain|lphones|phone|note\d|dart|bk\d|fdoorT?|door|drawer|tape\d|cd\d|tapedoor|cdlid)$/;
 const REST = { p: [-.015, 1.850, .5365], yaw: 1.15, pit: .10, rol: .40 }, FROM = { p: [.98, 1.62, 1.44], yaw: -.066, pit: -.03, rol: 0 }, SASH = [2.215, 2.578, .955, 2.215];
@@ -10,7 +10,7 @@ export function flyer(X) {
 
   // ---- the paper
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const map = new T.CanvasTexture(cv); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-  const draw = () => { const g = cv.getContext('2d'); g.fillStyle = '#f3f1e9'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(96,140,200,.42)'; g.lineWidth = 2; for (let y = 30; y < 512; y += 27) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); } g.fillStyle = '#23262f'; g.font = '400 118px Hand, cursive'; g.textAlign = 'center'; g.fillText('to', 128, 452); g.fillText('Leo', 392, 452); map.needsUpdate = true; }; draw(); document.fonts?.load('400 118px Hand').then(draw);
+  const draw = () => { const g = cv.getContext('2d'); g.fillStyle = '#f3f1e9'; g.fillRect(0, 0, 512, 512); g.strokeStyle = 'rgba(96,140,200,.42)'; g.lineWidth = 2; for (let y = 30; y < 512; y += 27) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); } g.fillStyle = '#23262f'; g.font = '400 118px Hand, cursive'; g.textAlign = 'center'; g.fillText('to', 128, 452); g.fillText('Leo', 392, 452); map.needsUpdate = true; }; draw(); inside.then(() => document.fonts?.load('400 118px Hand')).then(draw);
   const pos = [], uv = [], P = { n: [0, .002, .115, 0, 1], k: [0, -.030, -.100, 0, .02], f: [.004, .004, -.105, .14, .02], t: [.072, .014, -.112, 1, 0], m: [.061, .0115, -.046, .86, .30] }; for (const s of [1, -1]) for (const q of ['nkf', 'nft', 'ntm']) for (const c of q) { const [x, y, z, u, w] = P[c]; pos.push(x * s, y, z); uv.push(.5 - s * u * .5, w); }
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.computeBoundingSphere(); const hi = { value: 0 };
   const mat = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { m: { value: map }, on: U.on, nite: U.nite, oe: X.view.e, od: X.view.dy, hi, ...Sun.uniforms(), uX: X.Extra.X, uXd: X.Extra.D, uXc: X.Extra.C }, vertexShader: 'varying vec3 w; varying vec2 v; void main(){ v=uv; vec4 q=modelMatrix*vec4(position,1.); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }',

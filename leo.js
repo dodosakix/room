@@ -1,5 +1,6 @@
 // My roommate. He knows he is on here. He goes to class, plays, studies, and is asleep by nine.
 import * as T from 'three';
+import { inside } from './load.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // his joints while he sits: x is his left, y up, z towards the desk
 const N0 = V(0, 1.1246, .1914), H0 = V(0, 1.2080, .2500), S0 = V(.2190, 1.0207, .1890), E0 = V(.2641, .7710, .2552), W0 = V(.1011, .8342, .4552), EAR = V(0, 1.2326, .2573), NEST = V(0, 1.1390, .2390), REST = .14, L1 = S0.distanceTo(E0), L2 = E0.distanceTo(W0);
@@ -43,7 +44,7 @@ export function roomie(X) {
   }
   let hung = false;
   function step(dt, t) {
-    if (!me.k || (me.k -= dt) <= 0) { me.k = DAY.go ? .05 : 1; const s = status(); if (s.at !== me.at) { me.at = s.at; g.visible = s.at === 'desk'; bed.visible = s.at === 'bed'; seq = null; hung = s.at !== 'desk'; if (hung) { ph.position.copy(ph.userData.p).add(V(...X.HANG.p)); ph.rotation.set(...X.HANG.r); } if (s.back) { const l = [s.at === 'class' ? 'Leo: in class' : 'Leo: eating', 'back ' + s.back, 'don’t touch']; note(l); document.fonts?.load('400 58px Hand').then(() => note(l)); } nm.visible = !!s.back; me.loud = 0; DAY.dirty = Math.max(DAY.dirty, 2); } me.act = s.act; me.back = s.back; }
+    if (!me.k || (me.k -= dt) <= 0) { me.k = DAY.go ? .05 : 1; const s = status(); if (s.at !== me.at) { me.at = s.at; g.visible = s.at === 'desk'; bed.visible = s.at === 'bed'; seq = null; hung = s.at !== 'desk'; if (hung) { ph.position.copy(ph.userData.p).add(V(...X.HANG.p)); ph.rotation.set(...X.HANG.r); } if (s.back) { const l = [s.at === 'class' ? 'Leo: in class' : 'Leo: eating', 'back ' + s.back, 'don’t touch']; note(l); inside.then(() => document.fonts?.load('400 58px Hand')).then(() => note(l)); } nm.visible = !!s.back; me.loud = 0; DAY.dirty = Math.max(DAY.dirty, 2); } me.act = s.act; me.back = s.back; }
     ph.visible = !(hung && S.at === 'leopc' && S.mode === 'stop' && S.k > .7);   // whoever plays on his computer wears them
     if (nm.visible) { const o = X.U.on.value.x, d = DAY.q; nm.material.color.setRGB(.10 * o + .24 * d + .004, .08 * o + .26 * d + .005, .055 * o + .28 * d + .010); }
     if (me.at === 'bed') { if (snd.playing && !snd.ph && S.entered) { me.loud += dt; if (me.loud > 22 && !me.told) { me.told = 1; bubble(V().copy(bed.userData.p).add(V(.02, .42, .12)), 'earbuds. please'); hint('Leo is trying to sleep. the earbuds are on my desk', 6); } } const w = Math.sin(t * 1.35); bed.scale.set(1 + .002 * w, 1 + .008 * w, 1 + .003 * w); }

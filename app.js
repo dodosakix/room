@@ -42,8 +42,8 @@ const LITE = matchMedia('(hover: none)').matches && Math.min(screen.width, scree
 const tex = (f, srgb = true) => LOAD.picture('tex/' + f, t => { t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; });
 
 mark('code');
-const D = await LOAD.json('pack.json'), M = D.mats, LMI = D.lm, LEO0 = { bed: 'z', desk: 's' }[where(new Date(Date.now() + shift())).at], NOW = ['a', ...(LEO0 ? [LEO0] : [])], LATER = ['b', ...(LEO0 ? [] : ['s']), 'c', ...'sz'.replace(LEO0 || 's', '')];   // packs of shapes: a the room, s Leo at his desk, z Leo asleep, b what you cannot see while you come in, c the car
-LOAD.plan(D, R, { phone: LITE, half: TINY, gap: () => S.mode === 'tour' ? 70 : S.mode === 'intro' ? 6 : 30, like: u => u === 'tex/v_night.webp' ? (DAY?.alt < 0 ? 4 : .3) : u === 'tex/v_day.webp' ? (DAY?.alt > 0 ? 4 : .3) : u === 'tex/v_dusk.webp' ? (Math.abs(DAY?.alt + 3) < 7 ? 12 : 1) : 1 }, [...NOW.map(k => `geo/${k}.bin`), 'mini.bin']);
+const D = await LOAD.json('pack.json'), M = D.mats, LMI = D.lm, LEO0 = { bed: 'z', desk: 's' }[where(new Date(Date.now() + shift())).at], NOW = ['a'], LATER = [...(LEO0 ? [LEO0, 'b'] : ['b', 's']), 'c', ...'sz'.replace(LEO0 || 's', '')];   // packs of shapes: a the room. behind the door: s Leo at his desk, z Leo asleep, b what you cannot see while you come in, c the car
+LOAD.plan(D, R, { phone: LITE, half: TINY, gap: () => S.mode === 'tour' ? 70 : S.mode === 'intro' ? 6 : 30, like: u => u === 'tex/v_night.webp' ? (DAY?.alt < 0 ? 4 : .3) : u === 'tex/v_day.webp' ? (DAY?.alt > 0 ? 4 : .3) : u === 'tex/v_dusk.webp' ? (Math.abs(DAY?.alt + 3) < 7 ? 12 : 1) : 1 }, [...NOW.map(k => `geo/${k}.bin`), 'mini.bin']); Promise.all(['geo/a.bin', 'mini.bin'].map(window.first)).then(() => { for (const k of LATER.slice(0, 2)) window.first(`geo/${k}.bin`); window.first('mini2.bin'); }, () => { });   // as soon as the line is free
 const lmt = n => LOAD.picture('lm/' + n + '.webp', t => { t.colorSpace = T.NoColorSpace; t.channel = 1; t.anisotropy = 4; });
 const black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.channel = 1; black.needsUpdate = true;
 const flatd = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); flatd.channel = 1; flatd.needsUpdate = true;
@@ -51,10 +51,14 @@ const LM = {}; for (const a of 'ABCDEG') { LM[a] = {}; for (const k of ['lamp', 
 
 // ------------------------------------------------------------------ light: three baked layers mixed live
 const U = { on: { value: new T.Vector3(0, 1.45, 1) }, tint: { value: new T.Color(.30, .46, 1) }, nite: { value: new T.Color(.42, .58, 1) }, t: { value: 0 }, wave: { value: 0 }, rf: { value: 1 } };
-const envs = {};   // per zone: lamp off, lamp on, day
-async function loadEnv() {
-  const P = new T.PMREMGenerator(R);
-  for (const z of ['desk', 'shelf', 'corner']) { envs[z] = []; for (const s of [0, 1, 2]) { if (!LMI[`env_${z}_${s}`]) continue; const im = await createImageBitmap(await LOAD.blob(`lm/env_${z}_${s}.webp`), { colorSpaceConversion: 'none' }); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, f = new Float32Array(c.width * c.height * 4), k = LMI['env_' + z + '_' + s]; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4, j = ((c.height - 1 - y) * c.width + x) * 4; for (let q = 0; q < 3; q++) f[j + q] = (d[i + q] / 255) ** 3 * k; f[j + 3] = 1; } const t = new T.DataTexture(f, c.width, c.height, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; const fc = f.map((v, i) => i % 4 === 3 ? 1 : Math.min(v, s === 2 ? 9 : .75)), tc = new T.DataTexture(fc, c.width, c.height, T.RGBAFormat, T.FloatType); tc.mapping = T.EquirectangularReflectionMapping; tc.minFilter = tc.magFilter = T.LinearFilter; tc.wrapS = T.RepeatWrapping; tc.needsUpdate = true; envs[z].push({ pm: P.fromEquirectangular(t).texture, soft: P.fromEquirectangular(tc).texture, eq: t }); } }
+const envs = { desk: [], shelf: [], corner: [] }, CUBE = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 3);   // reflections per zone: 0 lamp off, 1 lamp on, 2 day
+async function loadEnv(...ks) {
+  const P = new T.PMREMGenerator(R), pic = (f, w, h) => { const t = new T.DataTexture(f, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
+  for (const s of ks) for (const z in envs) {
+    if (envs[z][s] || !LMI[`env_${z}_${s}`]) continue; const im = await createImageBitmap(await LOAD.blob(`lm/env_${z}_${s}.webp`), { colorSpaceConversion: 'none' }), c = document.createElement('canvas'), w = c.width = im.width, h = c.height = im.height, g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close();
+    const d = g.getImageData(0, 0, w, h).data, f = new Float32Array(w * h * 4), fc = new Float32Array(w * h * 4), k = LMI[`env_${z}_${s}`], top = s === 2 ? 9 : .75; for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4, j = (h - 1 - y) * w * 4; x < w; x++, i += 4, j += 4) { for (let q = 0; q < 3; q++) fc[j + q] = Math.min(f[j + q] = CUBE[d[i + q]] * k, top); f[j + 3] = fc[j + 3] = 1; }
+    const a = pic(f, w, h), b = pic(fc, w, h), pm = P.fromEquirectangular(a).texture; await rest(); envs[z][s] = { pm, soft: P.fromEquirectangular(b).texture }; a.dispose(); b.dispose(); await rest();
+  }
   P.dispose();
 }
 const zone = a => a === 'C' ? 'shelf' : a === 'D' ? 'corner' : 'desk';
@@ -92,7 +96,7 @@ ${o.fur ? 'varying float vFh; varying vec3 vBase; float h13(vec3 p){p=fract(p*.1
 const glow = (c, k = 1, map) => { const m = new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), toneMapped: false }); if (map) m.map = map; return m; };
 
 // ------------------------------------------------------------------ special surfaces
-const scr = screens(T);                       // the drawn screens
+const scr = screens();                        // the drawn screens
 const VIEW = new T.ShaderMaterial({   // three pictures of the same courtyard. v runs 0..1 over the part you see from the bed, the pictures reach further on every side
   uniforms: { n: { value: null }, d: { value: null }, y: { value: null }, k: { value: 0 }, dy: { value: 0 }, e: { value: 1 }, t: U.t, fog: { value: 0 }, cl: { value: 0 }, mo: { value: new T.Vector4(.405, .715, moonPhase(), 1) }, wz: { value: new T.Vector2(-3.2, 0) } }, side: T.DoubleSide,
   vertexShader: 'varying vec2 v; varying vec3 vw; void main(){ v=uv; vw=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -205,7 +209,7 @@ for (const e of D.meshes) if (e.i) group(e.i);   // the places of all things are
 async function bring(k) {   // a whole pack
   const raw = await LOAD.unpack(`geo/${k}.bin`); let t = performance.now(); for (const e of D.meshes) if (e.k === k) { build(e, raw); if (performance.now() - t > 9) { await rest(); t = performance.now(); } } here.add(k); for (const f of hope[k] || []) f();
 }
-const envy = loadEnv(); for (const k of NOW) await bring(k); await envy;
+const hr = new Date(new Date(Date.now() + shift()).toLocaleString('en-US', { timeZone: 'America/New_York' })).getHours(), envy = loadEnv(hr > 7 && hr < 16 ? 2 : 0); for (const k of NOW) await bring(k); await envy;
 mark('things built');
 const VS = 1.26, view = new T.Mesh(new T.PlaneGeometry(34 * VS, 12.75 * VS * 2.2), VIEW); { const u = view.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2 - .5, u.getY(i) * 2.2 - .6); } view.rotation.y = Math.PI / 2; view.position.set(-20, 1.64, -10); scene.add(view);
 const VIEW2 = VIEW.clone(); VIEW.uniforms.n.value = tex('v_night.webp'); VIEW.uniforms.d.value = tex('v_dusk.webp'); VIEW.uniforms.y.value = tex('v_day.webp'); for (const k of 'ndy') VIEW.uniforms[k].value.wrapS = VIEW.uniforms[k].value.wrapT = T.MirroredRepeatWrapping;
@@ -315,7 +319,7 @@ const each = (n, f) => groups[n]?.traverse(o => o.isMesh && f(o));
 const FIND = [['laptop', 'use the laptop'], ['music', 'press play'], ['drawer', 'open the drawer'], ['tapes', 'put a tape on'], ['mug', 'stir up the tea'], ['fridge', 'open the fridge'], ['window', 'look outside'], ['photo', 'the gold frame'], ['camera', 'take a picture'], ['dog', 'pet the dog'], ['bear', 'the masked bear'], ['otter', 'the otter'], ['bird', 'the red bird'], ['keys', 'play a song'], ['count', 'count to 11 on the keys'], ['guitar', 'strum the guitar'], ['car', 'drive the car'], ['plane', 'fly the paper plane'], ['sketch', 'draw something'], ['microwave', 'heat something up'], ['freezer', 'open the freezer'], ['blinds', 'pull the blinds'], ['air', 'let some air in'], ['mate', 'say hi to Leo'], ['heart', 'the stethoscope'], ['goal', 'score a penalty'], ['phone', 'text me'], ['radio', 'find a station'], ['coffee', 'make coffee'], ['fan', 'turn on the fan'], ['flood', 'do not open']];
 const found = new Set(); function find(k) { if (found.has(k) || !FIND.some(f => f[0] === k)) return; found.add(k); scr.list(FIND, found); $('#found').textContent = `${found.size} of ${FIND.length} things found`; if (found.size === FIND.length) hint('that was everything. go outside, it’s nice out there', 9); }
 function bubble(o, s) { const v = typeof o === 'string' ? group(o).userData.p.clone().add(new T.Vector3(0, .13, 0)) : o; ink.all = ink.all.filter(l => !l.say); const l = { n: '!', text: s, d: [34, -46], at: () => v, a: 0, w: 0, wait: 0, b: .2, say: 2.2 + s.length * .035, at_: '' }; ink.all.push(l); }
-let envk = -1; function setEnv(k = S.lamp ? 1 : DAY?.q > .16 && envs.desk[2] ? 2 : 0) { envk = k; S.envf = k === 2 ? DAY.q * 27 : 1; U.rf.value = k === 2 ? 5 : 1; for (const m of live) { m.envMap = envs[m.userData.zn || zone(m.userData.a)][k][m.lightMap ? 'soft' : 'pm']; m.userData.ek ??= m.envMapIntensity; m.envMapIntensity = m.userData.ek * (k === 2 ? DAY.q * 27 : 1); } }
+let envk = -1; function setEnv(k = S.lamp ? 1 : DAY?.q > .16 ? 2 : 0) { envk = k; S.envf = k === 2 ? DAY.q * 27 : 1; U.rf.value = k === 2 ? 5 : 1; for (const m of live) { { const e = envs[m.userData.zn || zone(m.userData.a)]; m.envMap = (e[k] || e[0] || e[2] || e[1])[m.lightMap ? 'soft' : 'pm']; } m.userData.ek ??= m.envMapIntensity; m.envMapIntensity = m.userData.ek * (k === 2 ? DAY.q * 27 : 1); } }
 export function lamp(on = !S.lamp, quiet) {
   S.lamp = on; if (!quiet) { snd.chain(on); const g = group('chain'); kick('chain', 2.2); once('pull', .42, t => { g.position.y = g.userData.p.y - .020 * Math.sin(Math.min(1, t * 1.25) * Math.PI); }); }
   const sw = () => { U.on.value.x = on ? 1 : 0; groups.shade.traverse(o => { if (o.userData.m === 'bulb') o.material.color.setScalar(on ? 6 : .06); }); setEnv(); }; quiet || calm ? sw() : setTimeout(sw, 110);
@@ -490,10 +494,10 @@ $('#come').addEventListener('click', enter); $('#sea').addEventListener('click',
 // ------------------------------------------------------------------ frame
 let T0 = 0; { SPACE.load(await LOAD.unpack('geo/floor.bin')); for (const n of '12') groups['blcard' + n] && (groups['blcard' + n].visible = false); snd.box = groups.lcd.userData.p; }
 DAY = new Day({ R, scene, U, VIEW, snow, rain, open: openness, quiet: LITE }); scr.at = () => DAY.now();
-const TOY = toys({ stick, SPACE, DAY, R, T, B, S, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, grade, U, scr, D, LMI, lit, keyDown, each, swing, kick, $, calm, I, pass: p => PIC.passes.push(p), Extra, late });
+const TOY = toys({ stick, SPACE, DAY, R, B, S, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, grade, U, scr, D, LMI, lit, keyDown, each, swing, kick, $, calm, I, pass: p => PIC.passes.push(p), Extra, late });
 function copy(n) { const s = groups[n], g = new T.Group(); g.userData = { ...s.userData }; for (const o of s.children) { const m = makeMat({ m: o.userData.m, a: o.userData.a }), c = new T.Mesh(o.geometry, m); c.userData = { ...o.userData }; c.layers.mask = o.layers.mask; g.add(c); } g.visible = false; scene.add(g); return g; }
 for (const n of ['mag1', 'mag2', 'mag3', 'mag4', 'mag5']) if (groups[n] && groups.fdoorT) { groups.fdoorT.updateMatrixWorld(true); groups.fdoorT.attach(groups[n]); }
-DECK = deck({ T, S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex, kid: LOAD.kid }); Object.assign(ACT, DECK.acts);
+DECK = deck({ S, cam, cur, groups, group, anim, snd, clamp, lerp, ease, hint, find, bubble, go, each, calm, scr, $, hop, copy, tex, kid: LOAD.kid }); Object.assign(ACT, DECK.acts);
 const mates = { scene, U, B, S, DAY, BONE, groups, group, snd, cam, bubble, hint, find, calm, scr, once, HANG: { p: [.065, -.120, .576], r: [0, 1.5708, 0] } }; LEO = roomie(mates); LEO.me && (LEO.me.screen = leoScreens(scr));
 snd.changed = () => scr.lcd(snd); snd.say = k => hint({ nomusic: 'the music can’t get in here. it plays on the real site', noradio: 'nothing on this frequency tonight. try the next one' }[k], 6);
 GOAL = goal({ S, scr, snd, find, hint, LEO, groups, hit }); FONE = phone({ S, groups, cam, snd, find, ease, scr, B, calm }); FILM = film({ S, groups, snd, find, hint, U, DAY, canvas, hits, ui }); ACT.camera = ['take pictures', () => FILM.open()];
@@ -554,7 +558,7 @@ const reader = $('#reader'); function loop(t) { requestAnimationFrame(loop); if 
 weather().then(w => { if (!w) return; snow.uniforms.a.value = w.a.snow; rain.uniforms.a.value = w.a.rain; scr.wx = w; scr.redo(); DAY.weather(w.a); $('#wx').textContent = `${w.a.f}°F ${w.a.word}`; S.wx = w; });
 ink.font(await LOAD.json('font/derin-hand.json')); if (S.touch) $('#come span').textContent = 'tap to come in anyway'; DAY.light(); DAY.level(); DAY.step(0); setEnv(); size(); { const x = R.getContext().getExtension('WEBGL_debug_renderer_info'), n = x ? R.getContext().getParameter(x.UNMASKED_RENDERER_WEBGL) : '', strong = /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M\d/.test(n); PIC.scale = Math.min(1, Math.sqrt((strong ? 2.9e6 : TINY ? .6e6 : LITE ? 1.15e6 : 1.55e6) / (PIC.W * PIC.H))); PIC.fit(); } lamp(false, true); each('fairy', o => o.material.color.setScalar(.03)); scr.list([], found); group('brew').scale.y = .35; document.body.dataset.at = 'intro'; ui();
 mark('toys ready');
-await LOAD.ready(); I.progress(.93); for (const u of ['geo/b.bin', 'mini2.bin']) window.first(u);   // the line is free now
+await LOAD.ready(); I.progress(.93);
 mark('pictures in');
 // ---- everything is shown to the graphics chip once before it is needed, a few things at a time, so nothing stutters later. first what you see when you come in
 const eye = new T.PerspectiveCamera(170, 1, .01, 90), spotRT = new T.WebGLRenderTarget(32, 32, { type: T.HalfFloatType, samples: 4, depthBuffer: true }); eye.layers.set(5); eye.position.set(1.6, 1.2, -2.8);
@@ -570,8 +574,8 @@ wtex.needsUpdate = true; addEventListener('resize', () => { if (S.mode === 'intr
 mark('compiled');
 step(.016); draw(); await rest(); draw(); I.progress(1);
 async function after() {   // the visitor reads, or is already inside
-  const sharp = LOAD.background(); await warm(CUL.filter(c => c.x && !c.late), 6); mark('rest shown');
-  for (const k of LATER) try { const n = CUL.length; await bring(k); const L = CUL.slice(n); for (const c of L) c.x = 1; setEnv(); await warm(L, 3); if (LEO.me) LEO.me.k = 0; DAY.dirty = Math.max(DAY.dirty, 2); mark('pack ' + k); } catch (e) { console.warn(k, e.message); }
+  const sharp = LOAD.background(), rest = CUL.filter(c => c.x && !c.late), more = async k => { try { const n = CUL.length; await bring(k); await LOAD.dressed(); const L = CUL.slice(n); for (const c of L) c.x = 1; setEnv(); await warm(L, k === 's' || k === 'z' ? 99 : 3); if (LEO.me) LEO.me.k = 0; DAY.dirty = Math.max(DAY.dirty, 2); mark('pack ' + k); } catch (e) { console.warn(k, e.message); } };
+  OS.icons(); LOAD.come(); document.fonts?.load('28px Hand'); await loadEnv(DAY.alt < 1 ? 1 : 2, 0, 1, 2); setEnv(); await more(LATER.shift()); await warm(rest, 6); mark('rest shown'); for (const k of LATER) await more(k);
   await sharp; DAY.dirty = Math.max(DAY.dirty, 2); mark('all here'); window.tidy?.(); if (LITE) setTimeout(() => boots(0), 15000);
 }
 let all; if (window.__still) { all = after(); await all; draw(); }

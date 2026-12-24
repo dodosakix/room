@@ -31,7 +31,7 @@ export function paint() {
 const SAY = [[0, 'moving the clothes off the chair'], [.18, 'pretending I made the bed'], [.36, 'feeding the plushies'], [.55, 'finding the light switch'], [.74, 'turning the music down'], [.9, 'okay, almost']];
 // the water stands exactly as high as the page has loaded: 0 is the bottom edge of the window, 100 the top. the number is read off the water itself
 let P = 0, shown = -1; const low = () => .5 - view.fy / 2, part = () => Math.max(0, Math.min(1, (tank.L - low()) / view.fy)); tank.k = 30; tank.c = 10.5; tank.L = tank.goal = low();
-export function progress(p) { P = Math.max(P, p); tank.goal = low() + P * view.fy; note.textContent = SAY.filter(s => P >= s[0]).pop()[1] + (P < 1 ? '…' : ''); }
+export function progress(p) { P = Math.max(P, p); if (P >= 1) { tank.k = 140; tank.c = 24; } tank.goal = low() + P * view.fy; note.textContent = SAY.filter(s => P >= s[0]).pop()[1] + (P < 1 ? '…' : ''); }
 export const full = () => new Promise(r => { const t = performance.now(), w = () => part() > .985 || window.__still || performance.now() - t > 3000 ? r() : setTimeout(w, 30); w(); });
 export function ready() { done = true; tank.k = 7; tank.c = 4.4; tank.goal = low() + view.fy * 1.03; note.classList.add('off'); pct.classList.add('off'); go.hidden = false; requestAnimationFrame(() => go.classList.add('on')); }
 function gauge() { if (done) return; const f = part(), n = Math.round(f * 100), i = 21, y = innerHeight * (1 - f - tank.h[i] / view.fy); if (n !== shown) { shown = n; pct.textContent = n + '%'; } pct.style.transform = `translate3d(0,${(f > .86 ? y + 12 : y - pct.offsetHeight - 4).toFixed(1)}px,0) rotate(${(-tank.sl * 20 - 2).toFixed(1)}deg)`; }

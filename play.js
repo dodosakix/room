@@ -1,4 +1,5 @@
 // The toys: walking around, driving the little car, drawing on the red toy, songs for the keyboard, and the flood.
+import * as T from 'three';
 import { WATER, Tank } from './water.js';
 import { carToy } from './car.js';
 
@@ -6,7 +7,7 @@ const SONGS = [['Ode to Joy', [16, 16, 17, 19, 19, 17, 16, 14, 12, 12, 14, 16, 1
 for (const s of SONGS) s[1] = s[1].map(k => k - 5);   // the lowest key is an F
 
 export function toys(X) {
-  const { T, B, S, SPACE, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, U, each, calm } = X;
+  const { B, S, SPACE, cam, cur, scene, groups, group, hits, hit, anim, once, snd, held, clamp, lerp, ease, hint, find, bubble, ui, go, U, each, calm } = X;
   const dir = new T.Vector3();
 
   // ---------------------------------------------------------------- walking

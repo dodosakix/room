@@ -1,6 +1,7 @@
 // Everything shown on a screen in the room is drawn here: side screens, clock, phone, displays.
+import * as T from 'three';
 import { Typist } from './code.js';
-export function screens(T) {
+export function screens() {
   const F = '"Instrument Sans", system-ui, sans-serif', S = { m: {}, s: {}, now: '', at: () => new Date(), hole: null };
   const surf = (n, w, h, k) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; const m = new T.MeshBasicMaterial({ map: t, toneMapped: false }); m.color.setScalar(k); m.userData.k = k; S.m[n] = m; return S.s[n] = { c, g, t, w, h, m }; };
   const L = surf('scrL', 800, 500, 1.15), Rr = surf('scrR', 800, 500, 1.15), K = surf('clock', 384, 128, 1.9), P = surf('lcd', 384, 132, .55), N = surf('lcd2', 256, 88, .5), W = surf('mwdisp', 256, 256, 1.5), Ph = surf('scrF', 330, 706, 1.1); surf('scrM', 900, 530, 1.05); surf('scrP', 640, 410, 1.0);

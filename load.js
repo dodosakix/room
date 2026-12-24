@@ -3,8 +3,9 @@
 import * as T from 'three';
 import * as I from './intro.js';
 export { shape } from './shape.js';
-const IBO = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, small = {}, texs = {}, info = new Map(), first = [], queue = [], waits = [];
+const IBO = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, small = {}, texs = {}, info = new Map(), first = [], soon = [], queue = [], waits = [];
 let D, R, C = {}, line = Promise.resolve(), running = 0, open = false, left = 0;
+let later; export const inside = new Promise(r => later = r), come = () => later();   // for what can wait until the door is open
 export const rest = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });   // hands the page back for a moment so the water keeps moving
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -34,7 +35,7 @@ export const when = (t, f) => { const i = info.get(t); i.q ? i.q.push(f) : f(); 
 export const kid = t => { const v = t.source.version, c = t.clone(); t.source.version = v; c.userData = {}; info.get(t)?.kids.push(c); return c; };   // the same picture with an offset of its own
 export function picture(u, set) {
   return texs[u] ??= (() => { const t = new T.Texture(); info.set(t, { u, q: [], kids: [], up: false }); set(t); left++;
-    const p = (async () => { const s = await has(u); if (s) { const im = await decode(s.b); small[u] = null; show(t, im); if (s.whole) return done(t); } queue.push(t); })().catch(e => console.warn(u, e.message)).then(() => { left--; pump(); }); if (!open) first.push(p); return t; })();
+    const p = (async () => { const s = await has(u); if (s) { const im = await decode(s.b); small[u] = null; show(t, im); if (s.whole) return done(t); } queue.push(t); })().catch(e => console.warn(u, e.message)).then(() => { left--; pump(); }); (open ? soon : first).push(p); return t; })();
 }
 const score = t => { const u = info.get(t).u; return ((D.see?.[C.phone ? 'phone' : 'desk']?.[u] || 0) + 1) * (C.like?.(u) ?? 1); };
 async function sharp(t) {
@@ -45,5 +46,6 @@ function pump() {
   if (!running && !queue.length && !left) for (const f of waits.splice(0)) f();
 }
 export const ready = async () => { let n; do { n = first.length; await Promise.all(first); } while (n !== first.length); };   // every small picture is up
+export const dressed = () => Promise.all(soon.splice(0));   // the small pictures of what came later are up
 export const background = () => { open = true; window.onbytes = null; const p = new Promise(r => waits.push(r)); pump(); return p; };   // the sharp ones start to come. ends when all are here
 export const count = () => ({ queue: queue.length, running, left });
