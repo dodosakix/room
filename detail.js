@@ -42,7 +42,10 @@ export const NORMAL = `vec3 nG = normal;
 export const LIGHT = `
 #if defined( RE_IndirectDiffuse )
   vec3 irrL, irrE;   // irrE: without the sun, whose own shine is worked out apart
-  { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite;
+  { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite; float lV=1.;
+  #ifdef LEOS
+    { vec3 lq=mix(vec3(1.),texture2D(tLeo,vLightMapUv).rgb,uLeo); mL*=lq.r; mS*=lq.g; mN*=lq.b; lV=lq.r; }   // what he takes away while he sits at his desk
+  #endif
   #ifdef FUR
     irrL=(mL+mS+mN+uSc*.50*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh); irrE=irrL;
   #else
@@ -64,7 +67,7 @@ export const LIGHT = `
       vec3 Rv=reflect(-V,pW), a0=vec3(1.362,1.23,-2.94)-vWp; float t0=clamp((dot(Rv,a0)*Rv.y-a0.y)/(.30*max(1.-Rv.y*Rv.y,.02)),0.,1.); vec3 Lc=a0+vec3(0.,.30*t0,0.), ce=dot(Lc,Rv)*Rv-Lc; Lc+=ce*clamp(.105*inversesqrt(max(dot(ce,ce),1e-6)),0.,1.);
       float d2=dot(Lc,Lc), dL=sqrt(d2); Lc/=dL; float a=max(material.roughness*material.roughness,.004), a2=clamp(a+.0525/dL,0.,1.), a3=clamp(a+.075/dL,0.,1.); vec3 Hh=normalize(Lc+V); float nl=max(dot(pW,Lc),0.), nh=max(dot(pW,Hh),0.), aa=a*a, dd=nh*nh*(aa-1.)+1.;
       float Dg=aa/(PI*dd*dd)*(a/a2)*(a/a2)*(a/a3), Vg=.5/(nl*sqrt(nv*nv*(1.-aa)+aa)+nv*sqrt(nl*nl*(1.-aa)+aa)+1e-4); vec3 Fr=material.specularColor+(material.specularF90-material.specularColor)*pow(1.-max(dot(V,Hh),0.),5.);
-      reflectedLight.directSpecular+=min(Fr*(Dg*Vg*nl*PI*.72/(d2+.012)),vec3(12.))*vec3(1.,.77,.49)*uOn.x*texture2D(tVis,vLightMapUv).r*smoothstep(-.02,.06,dot(gW,normalize(vec3(1.362,1.38,-2.94)-vWp)));
+      reflectedLight.directSpecular+=min(Fr*(Dg*Vg*nl*PI*.72/(d2+.012)),vec3(12.))*vec3(1.,.77,.49)*uOn.x*texture2D(tVis,vLightMapUv).r*lV*smoothstep(-.02,.06,dot(gW,normalize(vec3(1.362,1.38,-2.94)-vWp)));
     }
     #ifdef SHEEN
       reflectedLight.indirectDiffuse+=irrL*material.diffuseColor*uDet.z*pow(1.-min(nv,1.),2.5);
