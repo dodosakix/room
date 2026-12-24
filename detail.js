@@ -24,7 +24,7 @@ export function grain(n = 256) {
 // how deep each material is (metres of height for one step of brightness), how much its pores roughen it, extra fine detail, soft rim of cloth
 export const DET = {
   oakdesk: { h: .00016, r: .34, hi: .20 }, oak: { h: .00022, r: .34, hi: .22 }, wood3: { h: .00018, r: .3, hi: .2 }, barn: { h: .00055, r: .3, hi: .16 }, lam: { h: .00010, r: .22, hi: .12 }, birch: { h: .00008, r: .2 },
-  carpet: { h: .0030, sh: .25 }, knit: { h: .0020, sh: .5 }, graylinen: { h: .0011, sh: .45 }, blanket: { h: .0014, sh: .55 }, greenplaid: { h: .0012, sh: .45 }, redplaid: { h: .0011, sh: .45 }, check: { h: .0006, sh: .3 }, shirt: { h: .0007, sh: .4 }, gift: { h: .0002 }, orange: { h: .0007, r: .2 }, waveb: { h: .00008 }, spine: { h: .00012 }
+  carpet: { h: .0014, sh: .25 }, knit: { h: .0020, sh: .5 }, graylinen: { h: .0011, sh: .45 }, blanket: { h: .0014, sh: .55 }, greenplaid: { h: .0012, sh: .45 }, redplaid: { h: .0011, sh: .45 }, check: { h: .0006, sh: .3 }, shirt: { h: .0007, sh: .4 }, gift: { h: .0002 }, orange: { h: .0007, r: .2 }, waveb: { h: .00008 }, spine: { h: .00012 }
 };
 export const NORMAL = `vec3 nG = normal;
 #ifdef DET
