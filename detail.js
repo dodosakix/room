@@ -120,7 +120,7 @@ export const SOFT = `
       #define KK(L) { vec3 h=normalize(L+vd); float a=dot(t1,h), b=dot(t2,h); kk=vec3(.082,.080,.078)*pow(max(1.-a*a,0.),34.)+vec3(.040,.030,.024)*pow(max(1.-b*b,0.),9.); }
       vec3 kk, sp; KK(normalize(vec3(1.362,1.34,-2.94)-vWp)) sp=mL*kk; KK(normalize(vec3(.80,1.046,-3.349)-vWp)) sp+=cub(vec3(vL2.x))*uS.y*uOn.y*uTint*kk; KK(normalize(vec3(-.05,1.45,-4.10)-vWp)) sp+=(cub(vec3(vL2.y))*uS.z*uOn.z*uNite+extra(vWp,wo)+sunL*.22)*kk;
       KK(normalize(wo+vec3(0.,.7,0.))) sp+=irrL*vec3(.68,.56,.46)*(1.-smoothstep(.12,.75,dot(irrL,vec3(.33))))*kk;   // the room around him, so the dark side keeps its strands
-      reflectedLight.directSpecular+=sp*up*mix(.80,.40,uOn.x); hMax=.03+.35*dot(irrL,vec3(.33)); }   // dark hair never flashes
+      reflectedLight.directSpecular+=sp*up*mix(.80,.40,uOn.x); float hl=dot(irrL,vec3(.33)); hMax=.0015+.0285*smoothstep(.0,.05,hl)+.35*hl; }   // dark hair never flashes
   #endif
   #ifdef EYES
     { vec3 hd=ax(vEy,.99027,.13914); float x=vSd*hd.x*100., z=hd.y*1000., x2=x*x, U=mix(3.077-.289*x-4.034*x2-.110*x2*x+.847*x2*x2,2.462-.185*x-3.587*x2-.131*x2*x+.803*x2*x2,uJoy), L=mix(-5.175+.422*x+2.693*x2-.051*x2*x-.238*x2*x2,-4.232+.279*x+2.072*x2-.035*x2*x-.204*x2*x2,uJoy), g=U-L; U-=uF.x*.85*g; L+=uF.x*.15*g; float du=U-z, dl=z-L;   // where the lids stand right now, in millimetres. they and the lashes shade the ball
