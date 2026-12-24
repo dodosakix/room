@@ -47,8 +47,11 @@ export const EXTRA = `uniform vec4 uSd; uniform vec3 uSc; uniform mat4 uSm; unif
 float band(float x, float a, float b, float s){ return smoothstep(a-s,a+s,x)*(1.-smoothstep(b-s,b+s,x)); }
 float sunVis(vec3 p, vec3 n){ if(uSd.w<=0.) return 0.; float c=dot(n,uSd.xyz); if(c<=0.) return 0.;
   float t=max(0.,(-.19-p.x)/uSd.x), s=.002+t*.0046, y=p.y+uSd.y*t, q=-(p.z+uSd.z*t), w=band(y,.47,2.29,s)*(band(q,1.24,2.64,s)+band(q,3.87,4.90,s)); if(w<.004) return 0.;
-  vec3 h=(uSm*vec4(p+n*(.0065+t*.0018)+uSd.xyz*.006,1.)).xyz; vec2 r=uSk*(.0054+t*.0034);   // the sun is not a point: the further the edge, the softer
-  vec3 a=vec3(r.x*.92,r.y*.38,0.), b=vec3(-r.x*.38,r.y*.92,0.), e=vec3(r.x*.23,r.y*.50,0.), f=vec3(-r.x*.50,r.y*.23,0.);
-  return c*w*(1.5*texture(tSun,h)+1.25*(texture(tSun,h+e)+texture(tSun,h-e)+texture(tSun,h+f)+texture(tSun,h-f))+.9*(texture(tSun,h+a)+texture(tSun,h-a)+texture(tSun,h+b)+texture(tSun,h-b)))/10.1; }
+  vec3 h=(uSm*vec4(p+n*(.0065+t*.0018)+uSd.xyz*.006,1.)).xyz; vec2 r=uSk*(.0064+t*.0040);   // the sun is not a point: the further the edge, the softer
+  float g=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), v=0., m=0.; vec2 o=vec2(cos(g),sin(g));
+  for(int i=0;i<8;i++){ float q=(float(i)+.1667)*.125, l=texture(tSun,h+vec3(o*r*sqrt(q),0.)); v+=(1.-q)*l; m+=l; o=vec2(-.7373688*o.x-.6754903*o.y,.6754903*o.x-.7373688*o.y); }
+  if(m*(8.-m)+abs(dFdx(m))+abs(dFdy(m))<.02) return m>4.?c*w:0.;   // eight looks agree, and the pixels beside it too: no edge here. otherwise sixteen more, so the edge is smooth and has no steps
+  for(int i=0;i<16;i++){ float q=(float(i)+.5)*.0625; v+=(1.-q)*texture(tSun,h+vec3(o*r*sqrt(q),0.)); o=vec2(-.7373688*o.x-.6754903*o.y,.6754903*o.x-.7373688*o.y); }
+  return c*w*v/12.3333; }
 uniform vec4 uX[3],uXd[3],uXc[3];
 vec3 extra(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<3;i++){ if(uX[i].w>0.){ vec3 l=uX[i].xyz-p; float d2=dot(l,l), d=sqrt(d2); l/=d; float w=clamp(1.-pow(d*uXc[i].w,4.),0.,1.), c=uXd[i].w>-1.5?smoothstep(uXd[i].w,mix(uXd[i].w,1.,.6),dot(-l,uXd[i].xyz)):1.; s+=uXc[i].rgb*(uX[i].w*w*w*c*max(dot(n,l),0.)/(pow(d2,.7)+.004)); } } return s; }`;

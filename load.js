@@ -18,8 +18,9 @@ export function plan(d, r, o, files) {   // honest progress: every byte you are 
 
 // ---- pictures: a small copy at once, the sharp one later
 const kind = u => u.endsWith('png') ? 'image/png' : 'image/webp';
-const tiny = (async () => { const b = await (await file('mini.bin')).arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; for (const [f, s, whole] of h) { small[f] = { b: new Blob([new Uint8Array(b, o, s)], { type: kind(f) }), whole }; o += s; } })();
-export const blob = async u => { await tiny; return small[u]?.b || await (await window.get(u)).blob(); };
+const book = async u => { const b = await (await file(u)).arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; for (const [f, s, whole] of h) { small[f] = { b: new Blob([new Uint8Array(b, o, s)], { type: kind(f) }), whole }; o += s; } }, tiny = book('mini.bin'); let tiny2 = null;
+const has = async u => { await tiny; if (!(u in small) && D?.book2?.includes(u)) await (tiny2 ??= book('mini2.bin')); return small[u]; };   // what only the late things wear comes in a second book
+export const blob = async u => { await has(u); return small[u]?.b || await (await window.get(u)).blob(); };
 async function decode(b, half) {   // away from the page's own thread, so nothing stutters
   try { let im = await createImageBitmap(b, IBO); if (half && im.width > 256) { const w = im.width >> 1, h = im.height >> 1; im.close(); im = await createImageBitmap(b, { ...IBO, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); } return im; }
   catch { const im = new Image(); im.src = URL.createObjectURL(b); await im.decode(); URL.revokeObjectURL(im.src); return im; }
@@ -33,7 +34,7 @@ export const when = (t, f) => { const i = info.get(t); i.q ? i.q.push(f) : f(); 
 export const kid = t => { const v = t.source.version, c = t.clone(); t.source.version = v; c.userData = {}; info.get(t)?.kids.push(c); return c; };   // the same picture with an offset of its own
 export function picture(u, set) {
   return texs[u] ??= (() => { const t = new T.Texture(); info.set(t, { u, q: [], kids: [], up: false }); set(t); left++;
-    const p = (async () => { await tiny; const s = small[u]; if (s) { const im = await decode(s.b); small[u] = null; show(t, im); if (s.whole) return done(t); } queue.push(t); })().catch(e => console.warn(u, e.message)).then(() => { left--; pump(); }); if (!open) first.push(p); return t; })();
+    const p = (async () => { const s = await has(u); if (s) { const im = await decode(s.b); small[u] = null; show(t, im); if (s.whole) return done(t); } queue.push(t); })().catch(e => console.warn(u, e.message)).then(() => { left--; pump(); }); if (!open) first.push(p); return t; })();
 }
 const score = t => { const u = info.get(t).u; return ((D.see?.[C.phone ? 'phone' : 'desk']?.[u] || 0) + 1) * (C.like?.(u) ?? 1); };
 async function sharp(t) {
