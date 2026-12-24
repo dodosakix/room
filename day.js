@@ -7,6 +7,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + 
 const SKY = [[-17, .42, .58, 1], [-10, .62, .86, 1.55], [-6, 1.9, 2.15, 3.7], [-3, 4.6, 4.5, 6.2], [0, 8.6, 8.4, 9.8], [4, 14, 14.6, 16.6], [10, 20.5, 21.8, 24.6], [30, 25, 27.4, 30.8], [72, 28, 30.5, 34]], WARM = [1.34, .98, .72];
 const DAY = 864e5, W = [[1.24, 2.64], [3.87, 4.90]];
 export const shift = () => { const h = /[?&]time=([\d.]+)/.exec(location.search), f = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })); return h ? (Math.min(24, +h[1]) - f.getHours() - f.getMinutes() / 60) * 36e5 : 0; };   // ?time=20 opens the room at eight in the evening
+const HALF = .5;   // where it falls directly the sun is drawn half as strong as it is: a phone does the same, or paper and notes would be plain white
 export class Day {
   constructor({ R, scene, U, VIEW, snow, rain, open, quiet }) {
     Object.assign(this, { R, scene, U, VIEW, snow, rain, open }); this.off = shift();
@@ -37,10 +38,10 @@ export class Day {
     this.sky[0] = ss(-12.5, -4.5, a); this.sky[1] = ss(-1.6, 5.5, a); u.k.value = this.sky[0]; u.dy.value = this.sky[1]; u.fog.value = this.fog; u.cl.value = c; this.snow.uniforms.dy.value = this.rain.uniforms.dy.value = this.sky[1];
     // the sun itself: air takes the blue out of it when it is low
     const r = Math.PI / 180, s = Math.max(Math.sin(a * r), 0), m = 1 / (s + .15 * Math.pow(Math.max(a, 0) + 3.9, -1.25)), k = 10.5 * (1 - c) ** 1.6 * ss(-.4, 2.5, a), dx = Math.sin(z * r) * Math.cos(a * r), dy = Math.cos(z * r) * Math.cos(a * r); this.d.set(dx, Math.sin(a * r), -dy);
-    const on = k > .02 && dx < -.045; Sun.c.value.set(Math.exp(-m * .055), Math.exp(-m * .105), Math.exp(-m * .205)).multiplyScalar(k); Sun.d.value.set(this.d.x, this.d.y, this.d.z, on ? 1 : 0); if (on) this.dirty = Math.max(this.dirty, 1); this.on = on;
+    const on = k > .02 && dx < -.045; Sun.c.value.set(Math.exp(-m * .055), Math.exp(-m * .105), Math.exp(-m * .205)).multiplyScalar(k * HALF); Sun.d.value.set(this.d.x, this.d.y, this.d.z, on ? 1 : 0); if (on) this.dirty = Math.max(this.dirty, 1); this.on = on;
   }
   level() {   // what comes through the windows right now, with the blinds where they are
-    const o = this.open(), n = this.U.nite.value; let b = 0; if (this.on) { const c = Sun.c.value, x = -this.d.x; b = x * o * .030; n.setRGB(this.base.x + c.x * b * 34, this.base.y + c.y * b * 34, this.base.z + c.z * b * 34); } else n.setRGB(this.base.x, this.base.y, this.base.z); n.multiplyScalar(o); this.q = (n.r * .3 + n.g * .55 + n.b * .15) / 27;
+    const o = this.open(), n = this.U.nite.value; let b = 0; if (this.on) { const c = Sun.c.value, x = -this.d.x; b = x * o * .030; n.setRGB(this.base.x + c.x * b * 34 / HALF, this.base.y + c.y * b * 34 / HALF, this.base.z + c.z * b * 34 / HALF); } else n.setRGB(this.base.x, this.base.y, this.base.z); n.multiplyScalar(o); this.q = (n.r * .3 + n.g * .55 + n.b * .15) / 27;
   }
   shadow() {   // the room as the sun sees it, only as much of it as the windows let in
     const { cam, R, scene } = this, c = cam.matrixWorld, z = this.d, up = Math.abs(z.y) > .98 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0), x = new T.Vector3().crossVectors(up, z).normalize(), y = new T.Vector3().crossVectors(z, x), P = [], v = new T.Vector3(); for (const [a, b] of W) for (const q of [a, b]) for (const h of [.47, 2.29]) for (const e of [0, -.2]) P.push(v.set(e, h, -q).clone());
