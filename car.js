@@ -81,7 +81,7 @@ export function carToy(X) {
   const co = { x: 0, y: 0 }, Q = new T.Vector3(), QT = new T.Vector3();
   function camera(dt) {
     const v = C.sp, go = v > .22 && C.vf > 0 ? wrap(Math.atan2(C.vx, -C.vy) - C.th) * .60 : 0; C.cth += wrap(C.th + go - C.cth) * (1 - Math.exp(-dt * 4.4)); const back = .345 + v * .080, h = .138 + v * .012, sx = Math.sin(C.cth), cx = Math.cos(C.cth), sk = C.slip * v * .0022; co.x = C.x - sx * back; co.y = C.y + cx * back; SPACE.car.push(co, .035, 6); const near = Math.hypot(co.x - C.x, co.y - C.y); Q.set(co.x + (Math.random() - .5) * sk, h + Math.max(0, .30 - near) * .55 + (Math.random() - .5) * sk, -co.y); QT.set(C.x + sx * .20, .040, -C.y + cx * .20); S.camk = Math.min(1, S.camk + dt / 1.5); const e = ease(S.camk);
-    cur.p.lerpVectors(P0, Q, e); cur.t.lerpVectors(P1, QT, e); cur.f = lerp(C.f0, (cam.aspect < 1 ? 64 : 46) + v * 8, e);
+    cur.p.lerpVectors(P0, Q, e); if (e < 1) X.air()?.push(cur.p, .09 * (1 - e)); cur.t.lerpVectors(P1, QT, e); cur.f = lerp(C.f0, (cam.aspect < 1 ? 64 : 46) + v * 8, e);
   }
   return { C, drive, park, camera, step(dt) { if (C.on) { step(dt); if (DAY?.on) DAY.dirty = Math.max(DAY.dirty, 1); } smokeStep(dt); } };
 }

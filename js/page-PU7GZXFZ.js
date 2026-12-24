@@ -1,0 +1,1 @@
+import{a as r}from"./c-BP5NI5B2.js";import"./c-VHNSBD2M.js";var l=[...document.querySelectorAll(".shots a")],c=l.map(e=>[e.firstElementChild.src,e.href,e.firstElementChild.alt]);l.forEach((e,i)=>e.addEventListener("click",t=>{t.metaKey||t.ctrlKey||(t.preventDefault(),r(c,i))}));
