@@ -43,9 +43,7 @@ export const LIGHT = `
 #if defined( RE_IndirectDiffuse )
   vec3 irrL, irrE;   // irrE: without the sun, whose own shine is worked out apart
   { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite; float lV=1.;
-  #ifdef LEOS
     { vec3 lq=mix(vec3(1.),texture2D(tLeo,vLightMapUv).rgb,uLeo); mL*=lq.r; mS*=lq.g; mN*=lq.b; lV=lq.r; }   // what he takes away while he sits at his desk
-  #endif
   #ifdef FUR
     irrL=(mL+mS+mN+uSc*.50*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh); irrE=irrL;
   #else

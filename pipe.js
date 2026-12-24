@@ -1,36 +1,40 @@
 // The picture itself. The room is drawn at a size the graphics chip can keep up with, then glow and colour, then a sharp enlargement to the real screen.
 import * as T from 'three';
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
+const EYE = 'varying vec2 v; varying float ex; uniform sampler2D eye; uniform vec3 ek; void main(){ v=uv; float l=texture2D(eye,vec2(.5)).r; ex=l>0.?clamp(pow(ek.x/l,ek.y),1.,ek.z):1.; gl_Position=vec4(position.xy,0.,1.); }';   // the eye opens a little where it is dark, like a camera does
 export function pipe(R) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
   const quad = new T.Mesh(g), sc = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; sc.add(quad); sc.matrixWorldAutoUpdate = false;
-  const run = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(sc, oc); }, mat = (u, f) => new T.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: 'varying vec2 v;\n' + f, depthTest: false, depthWrite: false, toneMapped: false, blending: T.NoBlending });
+  const run = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(sc, oc); }, mat = (u, f, vs = VS) => new T.ShaderMaterial({ uniforms: u, vertexShader: vs, fragmentShader: 'varying vec2 v;\n' + f, depthTest: false, depthWrite: false, toneMapped: false, blending: T.NoBlending });
   const hdr = (o = {}) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, ...o });
   const main = hdr({ samples: 4, depthBuffer: true }), extra = hdr(), ldr = new T.WebGLRenderTarget(4, 4, { depthBuffer: false }), B = [0, 1, 2, 3].map(() => [hdr(), hdr()]);
   const down = mat({ m: { value: null }, px: { value: new T.Vector2() }, th: { value: 1 } }, `uniform sampler2D m; uniform vec2 px; uniform float th; vec3 s(vec2 o){ return clamp(texture2D(m,v+o*px).rgb,0.,30.); } void main(){ vec3 c=(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.25; if(th>0.){ float l=dot(c,vec3(.299,.587,.114)); c*=smoothstep(.85,1.25,l)/(1.+.05*l); } gl_FragColor=vec4(c,1.); }`);
   const blur = mat({ m: { value: null }, d: { value: new T.Vector2() } }, 'uniform sampler2D m; uniform vec2 d; void main(){ vec3 c=texture2D(m,v).rgb*.196; c+=(texture2D(m,v+d*1.411).rgb+texture2D(m,v-d*1.411).rgb)*.2969; c+=(texture2D(m,v+d*3.294).rgb+texture2D(m,v-d*3.294).rgb)*.0945; c+=(texture2D(m,v+d*5.176).rgb+texture2D(m,v-d*5.176).rgb)*.0104; gl_FragColor=vec4(c,1.); }');
-  const grade = mat({ tDiffuse: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, b3: { value: null }, bl: { value: .17 }, toneMappingExposure: { value: 1.9 }, t: { value: 0 }, fl: { value: 0 }, asp: { value: 1 }, wb: { value: 0 }, raw: { value: 1 } }, `uniform sampler2D tDiffuse,b0,b1,b2,b3; uniform float t,fl,asp,wb,raw,bl;
+  const grade = mat({ tDiffuse: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, b3: { value: null }, bl: { value: .17 }, toneMappingExposure: { value: 1.9 }, t: { value: 0 }, fl: { value: 0 }, asp: { value: 1 }, wb: { value: 0 }, raw: { value: 1 }, eye: { value: null }, ek: { value: new T.Vector3(.10, .5, 1.7) } }, `varying float ex; uniform sampler2D tDiffuse,b0,b1,b2,b3; uniform float t,fl,asp,wb,raw,bl;
 #include <tonemapping_pars_fragment>
   float h(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
   void main(){ float r2=dot((v-.5)*vec2(min(asp,1.8)/1.4,1.),(v-.5)*vec2(min(asp,1.8)/1.4,1.)); vec2 o=(v-.5)*r2*.0022; vec4 mid=texture2D(tDiffuse,v); vec3 q=vec3(texture2D(tDiffuse,v+o).r,mid.g,texture2D(tDiffuse,v-o).b);
     float hole=clamp(-mid.b/64.,0.,1.); if(hole>0.) q=vec3(mid.rg,mid.b+64.*hole)/max(1.-hole,.02); q=max(q,0.);
     q+=bl*(texture2D(b0,v).rgb*1.14+texture2D(b1,v).rgb*.60+texture2D(b2,v).rgb*.62+texture2D(b3,v).rgb*.64);
-    q*=(1.-.44*smoothstep(.14,.80,r2))*mix(vec3(1.),vec3(.90,1.,1.34),wb); q+=fl*vec3(1.,.98,.95)*.9; q=AgXToneMapping(q); q=mix(q*12.92,1.055*pow(max(q,vec3(0.)),vec3(.41666))-.055,step(.0031308,q));
-    q=clamp(q,0.,1.); q=mix(q,q*q*(3.-2.*q),.42); float l=dot(q,vec3(.3,.59,.11)); q=mix(vec3(l),q,1.26); q+=(h(v*1.7+fract(t*.37))-.5)*.016; if(raw>0.) q=mix(q,pow(max(mid.rgb,vec3(0.)),vec3(1./2.2)),raw); gl_FragColor=vec4(clamp(q,0.,1.),1.-hole); }`);
+    q*=(1.-.44*smoothstep(.14,.80,r2))*mix(vec3(1.),vec3(.90,1.,1.34),wb); q=q*ex+fl*vec3(1.,.98,.95)*.9; q=AgXToneMapping(q); q=mix(q*12.92,1.055*pow(max(q,vec3(0.)),vec3(.41666))-.055,step(.0031308,q));
+    q=clamp(q,0.,1.); q=mix(q,q*q*(3.-2.*q),.42); float l=dot(q,vec3(.3,.59,.11)); q=mix(vec3(l),q,1.26); q+=(h(v*1.7+fract(t*.37))-.5)*.016; if(raw>0.) q=mix(q,pow(max(mid.rgb,vec3(0.)),vec3(1./2.2)),raw); gl_FragColor=vec4(clamp(q,0.,1.),1.-hole); }`, EYE);
+  const seen = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })), see = mat({ m: { value: null }, p: { value: null }, k: { value: 1 } }, `uniform sampler2D m,p; uniform float k;
+  void main(){ float s=0., w=0.; for(int y=0;y<14;y++) for(int x=0;x<18;x++){ vec2 u=(vec2(x,y)+.5)/vec2(18.,14.), q=u-.5; float a=1.-1.4*dot(q,q); s+=a*log(dot(clamp(textureLod(m,u,0.).rgb,0.,4.),vec3(.2126,.7152,.0722))+.003); w+=a; } float l=exp(s/w), o=texture2D(p,vec2(.5)).r; gl_FragColor=vec4(o>0.&&o<9.?mix(o,l,k):l); }`); let eyeT = -9;
   const out = mat({ m: { value: null }, sz: { value: new T.Vector2() }, k: { value: .3 } }, `uniform sampler2D m; uniform vec2 sz; uniform float k;
   void main(){ vec2 p=v*sz, c=floor(p-.5)+.5, f=p-c, f2=f*f, f3=f2*f, w0=-.5*f3+f2-.5*f, w1=1.5*f3-2.5*f2+1., w2=-1.5*f3+2.*f2+.5*f, w3=.5*f3-.5*f2, w12=w1+w2, t0=(c-1.)/sz, t3=(c+2.)/sz, t12=(c+w2/w12)/sz;
     vec4 n=texture2D(m,vec2(t12.x,t0.y)), w=texture2D(m,vec2(t0.x,t12.y)), o=texture2D(m,t12), e=texture2D(m,vec2(t3.x,t12.y)), s=texture2D(m,vec2(t12.x,t3.y)); float a=w12.x*w0.y, b=w0.x*w12.y, d=w12.x*w12.y, g=w3.x*w12.y, h=w12.x*w3.y;
     vec4 r=(n*a+w*b+o*d+e*g+s*h)/(a+b+d+g+h), lo=min(min(n,w),min(o,min(e,s))), hi=max(max(n,w),max(o,max(e,s))); r.rgb=clamp(r.rgb+(r.rgb-(n.rgb+w.rgb+e.rgb+s.rgb)*.25)*k,max(lo.rgb-.03,0.),min(hi.rgb+.03,1.)); r.a=clamp(o.a,0.,1.); gl_FragColor=vec4(r.rgb*r.a,r.a); }`);
   // how long the graphics chip needs, where the browser is willing to tell
   const gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), qs = []; let open = null;
-  const P = { main, grade, passes: [], scale: 1, gpu: 0, W: 4, H: 4,
+  const P = { main, grade, seen, passes: [], scale: 1, gpu: 0, W: 4, H: 4,
     size(w, h, d) { P.W = Math.round(w * d); P.H = Math.round(h * d); R.setPixelRatio(d); R.setSize(w, h, false); P.fit(); },
     fit() { const w = Math.max(64, Math.round(P.W * P.scale / 8) * 8), h = Math.max(64, Math.round(P.H * P.scale / 8) * 8); if (main.width === w && main.height === h) return; main.setSize(w, h); extra.setSize(w, h); ldr.setSize(w, h); B.forEach((b, i) => b.forEach(t => t.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))))); out.uniforms.sz.value.set(w, h); },
     begin() { if (ext && !open && qs.length < 4) { open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); } },
     end() { if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(open); open = null; } while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) { const x = qs.shift(), bad = gl.getParameter(ext.GPU_DISJOINT_EXT); if (!bad) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; if (ms < 400) P.gpu = P.gpu ? P.gpu * .85 + ms * .15 : ms; } gl.deleteQuery(x); } },
-    draw(scene, cam) {
+    draw(scene, cam, now = 0) {
       R.setRenderTarget(main); R.render(scene, cam); let src = main; for (const p of P.passes) if (p.enabled) { p.uniforms.tDiffuse.value = src.texture; run(p.material, extra); src = extra; }
       let from = src.texture, fw = main.width, fh = main.height; B.forEach((b, i) => { down.uniforms.m.value = from; down.uniforms.th.value = i ? 0 : 1; down.uniforms.px.value.set(1 / fw, 1 / fh); run(down, b[0]); const w = b[0].width, h = b[0].height; blur.uniforms.m.value = b[0].texture; blur.uniforms.d.value.set(1.15 / w, 0); run(blur, b[1]); blur.uniforms.m.value = b[1].texture; blur.uniforms.d.value.set(0, 1.15 / h); run(blur, b[0]); from = b[0].texture; fw = w; fh = h; grade.uniforms['b' + i].value = from; });
+      { see.uniforms.m.value = src.texture; see.uniforms.p.value = seen[1].texture; see.uniforms.k.value = 1 - Math.exp(-Math.min(5, Math.max(0, now - eyeT)) * 2.8); eyeT = now; run(see, seen[0]); seen.reverse(); grade.uniforms.eye.value = seen[1].texture; }
       grade.uniforms.tDiffuse.value = src.texture; run(grade, ldr); out.uniforms.m.value = ldr.texture; out.uniforms.k.value = P.scale > .97 ? .22 : .42; run(out, null);
     } };
   return P;
