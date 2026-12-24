@@ -24,7 +24,7 @@ export function grain(n = 256) {
 // how deep each material is (metres of height for one step of brightness), how much its pores roughen it, extra fine detail, soft rim of cloth
 export const DET = {
   oakdesk: { h: .00016, r: .34, hi: .20 }, oak: { h: .00022, r: .34, hi: .22 }, wood3: { h: .00018, r: .3, hi: .2 }, barn: { h: .00055, r: .3, hi: .16 }, lam: { h: .00010, r: .22, hi: .12 }, birch: { h: .00008, r: .2 },
-  carpet: { h: .0014, sh: .25 }, knit: { h: .0020, sh: .5 }, graylinen: { h: .0011, sh: .45 }, blanket: { h: .0014, sh: .55 }, greenplaid: { h: .0012, sh: .45 }, redplaid: { h: .0011, sh: .45 }, check: { h: .0006, sh: .3 }, shirt: { h: .0007, sh: .4 }, gift: { h: .0002 }, orange: { h: .0007, r: .2 }, waveb: { h: .00008 }, spine: { h: .00012 }, goldfr: { h: .0011 }, orn: { h: .00045 }, stone2: { h: .0009 }, leatherc: { h: .00022 }, books3: { h: .00007 }
+  carpet: { h: .0014, sh: .25 }, knit: { h: .0020, sh: .5 }, graylinen: { h: .0011, sh: .45 }, blanket: { h: .0014, sh: .55 }, greenplaid: { h: .0012, sh: .45 }, redplaid: { h: .0011, sh: .45 }, check: { h: .0006, sh: .3 }, shirt: { h: .0007, sh: .4 }, gift: { h: .0002 }, orange: { h: .0007, r: .2 }, waveb: { h: .00008 }, spine: { h: .00012 }, goldfr: { h: .0007 }, orn: { h: .00045 }, stone2: { h: .0009 }, leatherc: { h: .00022 }, books3: { h: .00007 }
 };
 export const NORMAL = `vec3 nG = normal;
 #ifdef DET
@@ -52,7 +52,7 @@ export const LIGHT = `
       float al=dot(gW,pW); vec3 tl=(texture2D(tDir,vLightMapUv).rgb-.5)*4.4, sd=normalize(vec3(.755,.875,-3.054)-vWp), nd=normalize(vec3(-.6,1.35,vWp.z<-3.25?-4.40:-1.94)-vWp);
       mL*=clamp(al+dot(pW-gW*al,tl),.12,2.6); mS*=clamp(1.+.9*(dot(pW,sd)-dot(gW,sd))/max(dot(gW,sd),.3),.2,2.); mN*=clamp(1.+.8*(dot(pW,nd)-dot(gW,nd))/max(dot(gW,nd),.3),.2,2.);
     #endif
-    #ifdef NOSUN
+    #ifdef DIMDAY
       mN=min(mN,uNite*uOn.z*.026);
     #endif
     irrL=irrE=mL+mS+mN+extra(vWp,pW);
@@ -75,7 +75,11 @@ export const LIGHT = `
   irradiance+=irrL*PI;
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrE,vec3(1.2))*uRf+.10,0.,1.);
+  radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrE,vec3(1.2))*uRf+.10,0.,1.)
+  #ifdef BACKW
+    *(.13+.87*smoothstep(-.20,.40,inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix).x))   // its back stands against the window: what would mirror the sky mirrors the frame itself
+  #endif
+  ;
 #endif`;
 
 // the same lights for the pieces cut out of the scan and for my roommate, read from their corners. up close a fine weave stands in for what the scanner could not see

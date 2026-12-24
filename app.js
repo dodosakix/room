@@ -170,7 +170,9 @@ function makeMat(e, dens = 0) {
   const dt = !fur && d.t && DET[n], det = dt && { t: slopes(d.t), d: dt, u: new T.Vector4() };
   if (/^(car|cw\d)$/.test(e.i)) m.userData.zn = 'corner';
   if (a) lit(m, a, { flat, met: n === 'flatM', wave: n === 'mug', fur, den: n === 'plush' ? 620 : 640, det, card: CARD[e.i] });
-  if (n === 'pokep') { m.defines = { ...m.defines, NOSUN: 1 }; m.roughness = .9; m.userData.ek = .12; m.envMapIntensity = .12; }   // its front looks into the room, only the steep rim of the bubble caught the sun
+  if (n === 'goldfr') { m.defines = { ...m.defines, NOSUN: 1, BACKW: 1 }; m.userData.ek = 1; }   // it stands with its back to the window
+  if (n === 'pokep') { m.defines = { ...m.defines, NOSUN: 1, DIMDAY: 1 }; m.roughness = .9; m.userData.ek = .12; m.envMapIntensity = .12; }   // its front looks into the room, only the steep rim of the bubble caught the sun
+  if (det) m.userData.du = det.u;
   if (det) when(tex(d.t), () => det.u.set(dt.h * dens * .25 * tex(d.t).image.width, dt.r || 0, dt.sh || 0, dt.hi || 0));   // the relief comes with the sharp picture
   return m;
 }
