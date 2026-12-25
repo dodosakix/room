@@ -38,11 +38,11 @@ export function pipe(R) {
   const gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), qs = []; let open = null;
   // the picture has a place that is large enough, and every frame says how much of it is used. so on the move it can be a little softer and sharp again the moment you stand still, without anything being built anew
   const r32 = x => Math.max(64, Math.round(x / 32) * 32);
-  const P = { aa: true, main, grade, seen, passes: [], scale: 1, mot: 1, cap: 0, gpu: 0, W: 4, H: 4, w: 0, h: 0,
+  const P = { tick: 0, aa: true, main, grade, seen, passes: [], scale: 1, mot: 1, cap: 0, gpu: 0, W: 4, H: 4, w: 0, h: 0,
     size(w, h, d) { P.W = Math.round(w * d); P.H = Math.round(h * d); R.setPixelRatio(d); R.setSize(w, h, false); P.cap = 0; P.fit(); },
-    fit() { if (P.scale <= P.cap + .001 && P.scale > P.cap * .5) return; P.cap = P.scale; const w = r32(P.W * P.cap), h = r32(P.H * P.cap); if (main.width !== w || main.height !== h) { for (const t of [main, extra, ldr, ldr2]) t.setSize(w, h); B.forEach((b, i) => b.forEach(t => t.setSize(w >> (i + 2), h >> (i + 2)))); } P.w = 0; P.part(P.scale); },
+    fit() { if (P.scale <= P.cap + .001 && P.scale > P.cap * .5) return; P.cap = [.4, .52, .66, .82, 1].find(s => s >= P.scale - .001) || 1; const w = r32(P.W * P.cap), h = r32(P.H * P.cap); if (main.width !== w || main.height !== h) { for (const t of [main, extra, ldr, ldr2]) t.setSize(w, h); B.forEach((b, i) => b.forEach(t => t.setSize(w >> (i + 2), h >> (i + 2)))); } P.w = 0; P.part(P.scale); },
     part(k) { const w = Math.min(main.width, r32(P.W * k)), h = Math.min(main.height, r32(P.H * k)); if (w === P.w && h === P.h) return; P.w = w; P.h = h; rg.set(w / main.width, h / main.height); for (const t of [main, extra, ldr, ldr2]) { t.viewport.set(0, 0, w, h); t.scissor.set(0, 0, w, h); t.scissorTest = w < main.width || h < main.height; } B.forEach((b, i) => b.forEach(t => t.viewport.set(0, 0, w >> (i + 2), h >> (i + 2)))); aa.uniforms.px.value.set(1 / w, 1 / h); out.uniforms.sz.value.set(w, h); },
-    begin() { if (ext && !open && qs.length < 4) { open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); } },
+    begin() { if (ext && !open && !qs.length && P.tick++ % 6 === 0) { open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); } },
     end() { if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(open); open = null; } while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) { const x = qs.shift(), ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; if (ms < 400 && !(P.gpu && ms > P.gpu * 4)) P.gpu = P.gpu ? P.gpu * .85 + ms * .15 : ms; gl.deleteQuery(x); } },
     draw(scene, cam, now = 0) {
       R.setRenderTarget(main); R.render(scene, cam); let src = main; for (const p of P.passes) if (p.enabled) { p.uniforms.tDiffuse.value = src.texture; run(p.material, extra); src = extra; }
