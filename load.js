@@ -3,6 +3,7 @@
 import * as T from 'three';
 import * as I from './intro.js';
 import { shape, trim } from './shape.js';
+import { tree } from './pick.js';
 const IBO = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, small = {}, texs = {}, info = new Map(), first = [], soon = [], queue = [], waits = [];
 let D, R, C = {}, line = Promise.resolve(), running = 0, open = false, left = 0;
 let later; export const inside = new Promise(r => later = r), come = () => later();   // for what can wait until the door is open
@@ -21,17 +22,17 @@ export function plan(d, r, o, files) {   // honest progress: every byte you are 
 const HANDS = [], asked = new Map(); let nr = 0;
 const work = async m => { const { id, L, b, o, half } = m.data, all = r => { const s = new Set(), f = x => { if (ArrayBuffer.isView(x)) s.add(x.buffer); else if (Array.isArray(x)) x.forEach(f); else if (x && typeof x === 'object') Object.values(x).forEach(f); }; f(r); return [...s]; };
   try {
-    if (L) { const raw = new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); for (const [i, e, off, cut] of L) { const r = trim(shape(raw, e), e, off, cut); postMessage({ id, i, r }, all(r)); } }
+    if (L) { const raw = new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); const back = []; for (const [i, e, off, cut] of L) { const r = trim(shape(raw, e), e, off, cut); if (m.data.trees) back.push([i, r.P.slice(), r.I.slice()]); postMessage({ id, i, r }, all(r)); } if (back.length) await new Promise(r => setTimeout(r, 3500)); for (const [i, P, I] of back) { const t = tree(P, I); postMessage({ id, i, t }, all(t)); await new Promise(r => setTimeout(r, 4)); } }
     else { let r = await createImageBitmap(b, o); if (half && r.width > 256) { const w = r.width >> 1, h = r.height >> 1; r.close(); r = await createImageBitmap(b, { ...o, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); } postMessage({ id, r }, [r]); }
   } catch (e) { postMessage({ id, bad: String(e?.message || e) }); } };
-try { const n = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), u = URL.createObjectURL(new Blob([`const shape=${shape};\nconst trim=${trim};\nonmessage=${work}`], { type: 'text/javascript' }));
+try { const n = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 2 : Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), u = URL.createObjectURL(new Blob([`const shape=${shape};\nconst trim=${trim};\nconst tree=${tree};\nonmessage=${work}`], { type: 'text/javascript' }));
   for (let i = 0; i < n; i++) { const w = new Worker(u), h = { w, n: 0 }; w.onmessage = m => { const d = m.data, a = asked.get(d.id); if (!a) return; if (d.bad) { asked.delete(d.id); h.n--; a.no(new Error(d.bad)); return; } if (d.i === undefined) { asked.delete(d.id); h.n--; } a.f(d); }; w.onerror = e => { e.preventDefault?.(); console.warn('hands', e.message); HANDS.splice(HANDS.indexOf(h), 1); for (const [k, a] of asked) if (a.h === h) { asked.delete(k); a.no(new Error('hand lost')); } }; HANDS.push(h); }
 } catch (e) { console.warn('hands', e.message); }
 const ask = (m, f, no, h = HANDS.reduce((a, x) => x.n < a.n ? x : a)) => { const id = ++nr; h.n++; asked.set(id, { h, f, no }); h.w.postMessage({ id, ...m }); return id; };
-export async function unfold(u, L) {   // a pack: a promise for every shape in it. L: [its entry, its turning point, cut into pieces]
+export async function unfold(u, L, onTree) {   // a pack: a promise for every shape in it. L: [its entry, its turning point, cut into pieces]
   const b = await file(u), out = L.map(() => { let y, n; const p = new Promise((a, c) => { y = a; n = c; }); p.catch(() => { }); return { p, y, n }; }), k = Math.min(HANDS.length, L.length); let raw; const self = async i => trim(shape(await (raw ??= new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(x => new Uint8Array(x))), L[i][0]), ...L[i]);
   if (k) { const G = Array.from({ length: k }, () => ({ n: 0, L: [] })); L.forEach((q, i) => { const g = G.reduce((a, x) => x.n < a.n ? x : a); g.n += q[0].nv + q[0].ni * .4 + 300; g.L.push([i, ...q]); }); const free = [...HANDS].sort((a, c) => a.n - c.n);
-    G.forEach((g, j) => { let left = g.L.length; const id = ask({ L: g.L, b }, d => { out[d.i].y(d.r); if (!--left) { const a = asked.get(id); asked.delete(id); a.h.n--; } }, () => g.L.forEach(q => out[q[0]].n()), free[j]); }); }
+    G.forEach((g, j) => { let left = g.L.length * (onTree ? 2 : 1); const id = ask({ L: g.L, b, trees: !!onTree }, d => { if (d.t) onTree(d.i, d.t); else out[d.i].y(d.r); if (!--left) { const a = asked.get(id); asked.delete(id); a.h.n--; } }, () => g.L.forEach(q => out[q[0]].n()), free[j]); }); }
   return L.map((q, i) => () => k ? out[i].p.catch(() => self(i)) : self(i));
 }
 export const unpic = (b, o, half) => HANDS.length ? new Promise((y, n) => ask({ b, o, half }, d => y(d.r), n)) : Promise.reject();

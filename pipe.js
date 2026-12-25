@@ -43,7 +43,7 @@ export function pipe(R) {
     fit() { if (P.scale <= P.cap + .001 && P.scale > P.cap * .5) return; P.cap = P.scale; const w = r32(P.W * P.cap), h = r32(P.H * P.cap); if (main.width !== w || main.height !== h) { for (const t of [main, extra, ldr, ldr2]) t.setSize(w, h); B.forEach((b, i) => b.forEach(t => t.setSize(w >> (i + 2), h >> (i + 2)))); } P.w = 0; P.part(P.scale); },
     part(k) { const w = Math.min(main.width, r32(P.W * k)), h = Math.min(main.height, r32(P.H * k)); if (w === P.w && h === P.h) return; P.w = w; P.h = h; rg.set(w / main.width, h / main.height); for (const t of [main, extra, ldr, ldr2]) { t.viewport.set(0, 0, w, h); t.scissor.set(0, 0, w, h); t.scissorTest = w < main.width || h < main.height; } B.forEach((b, i) => b.forEach(t => t.viewport.set(0, 0, w >> (i + 2), h >> (i + 2)))); aa.uniforms.px.value.set(1 / w, 1 / h); out.uniforms.sz.value.set(w, h); },
     begin() { if (ext && !open && qs.length < 4) { open = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, open); } },
-    end() { if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(open); open = null; } while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) { const x = qs.shift(), bad = gl.getParameter(ext.GPU_DISJOINT_EXT); if (!bad) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; if (ms < 400) P.gpu = P.gpu ? P.gpu * .85 + ms * .15 : ms; } gl.deleteQuery(x); } },
+    end() { if (open) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(open); open = null; } while (qs.length && gl.getQueryParameter(qs[0], gl.QUERY_RESULT_AVAILABLE)) { const x = qs.shift(), ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; if (ms < 400 && !(P.gpu && ms > P.gpu * 4)) P.gpu = P.gpu ? P.gpu * .85 + ms * .15 : ms; gl.deleteQuery(x); } },
     draw(scene, cam, now = 0) {
       R.setRenderTarget(main); R.render(scene, cam); let src = main; for (const p of P.passes) if (p.enabled) { p.uniforms.tDiffuse.value = src.texture; run(p.material, extra); src = extra; }
       let from = src.texture, fw = P.w, fh = P.h; B.forEach((b, i) => { down.uniforms.m.value = from; down.uniforms.th.value = i ? 0 : 1; down.uniforms.px.value.set(1 / fw, 1 / fh); run(down, b[0]); const w = P.w >> (i + 2), h = P.h >> (i + 2); blur.uniforms.m.value = b[0].texture; blur.uniforms.d.value.set(1.15 / w, 0); run(blur, b[1]); blur.uniforms.m.value = b[1].texture; blur.uniforms.d.value.set(0, 1.15 / h); run(blur, b[0]); from = b[0].texture; fw = w; fh = h; grade.uniforms['b' + i].value = from; });
@@ -54,7 +54,7 @@ export function pipe(R) {
 }
 // extra lamps that are only lit now and then (desk lamp, fridge, headlights, flash). three at a time, nothing to pay while they are off
 export class Extra {
-  static all = []; static X = { value: [0, 1, 2].map(() => new T.Vector4()) }; static D = { value: [0, 1, 2].map(() => new T.Vector4(0, -1, 0, -2)) }; static C = { value: [0, 1, 2].map(() => new T.Vector4()) };
+  static all = []; static X = { value: [0, 1, 2].map(() => new T.Vector4()) }; static D = { value: [0, 1, 2].map(() => new T.Vector4(0, -1, 0, -2)) }; static C = { value: [0, 1, 2].map(() => new T.Vector4()) }; static U = Object.fromEntries([0, 1, 2].flatMap(i => [['uX' + i, { value: Extra.X.value[i] }], ['uXd' + i, { value: Extra.D.value[i] }], ['uXc' + i, { value: Extra.C.value[i] }]]));
   constructor(c, range, cos = -2) { this.color = new T.Color(c); this.range = range; this.cos = cos; this.intensity = 0; this.position = new T.Vector3(); this.target = { position: new T.Vector3() }; Extra.all.push(this); }
   static sync() { const on = Extra.all.filter(l => l.intensity > .0005).sort((a, b) => b.intensity - a.intensity), v = new T.Vector3(); for (let i = 0; i < 3; i++) { const l = on[i]; if (!l) { Extra.X.value[i].w = 0; continue; } Extra.X.value[i].set(l.position.x, l.position.y, l.position.z, l.intensity / Math.PI); v.copy(l.target.position).sub(l.position).normalize(); Extra.D.value[i].set(v.x, v.y, v.z, l.cos); Extra.C.value[i].set(l.color.r, l.color.g, l.color.b, 1 / l.range); } }
 }
@@ -70,5 +70,6 @@ float sunVis(vec3 p, vec3 n){ if(uSd.w<=0.) return 0.; float c=dot(n,uSd.xyz); i
   if(m*(8.-m)+abs(dFdx(m))+abs(dFdy(m))<.02) return m>4.?c*w:0.;   // eight looks agree, and the pixels beside it too: no edge here. otherwise sixteen more, so the edge is smooth and has no steps
   for(int i=0;i<16;i++){ float q=(float(i)+.5)*.0625; v+=(1.-q)*texture(tSun,h+vec3(o*r*sqrt(q),0.)); o=vec2(-.7373688*o.x-.6754903*o.y,.6754903*o.x-.7373688*o.y); }
   return c*w*v/12.3333; }
-uniform vec4 uX[3],uXd[3],uXc[3];
-vec3 extra(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<3;i++){ if(uX[i].w>0.){ vec3 l=uX[i].xyz-p; float d2=dot(l,l), d=sqrt(d2); l/=d; float w=clamp(1.-pow(d*uXc[i].w,4.),0.,1.), c=uXd[i].w>-1.5?smoothstep(uXd[i].w,mix(uXd[i].w,1.,.6),dot(-l,uXd[i].xyz)):1.; s+=uXc[i].rgb*(uX[i].w*w*w*c*max(dot(n,l),0.)/(pow(d2,.7)+.004)); } } return s; }`;
+uniform vec4 uX0,uX1,uX2,uXd0,uXd1,uXd2,uXc0,uXc1,uXc2;
+vec3 extra1(vec3 p, vec3 n, vec4 X, vec4 D, vec4 C){ if(X.w<=0.) return vec3(0.); vec3 l=X.xyz-p; float d2=dot(l,l), d=sqrt(d2); l/=d; float w=clamp(1.-pow(d*C.w,4.),0.,1.), c=D.w>-1.5?smoothstep(D.w,mix(D.w,1.,.6),dot(-l,D.xyz)):1.; return C.rgb*(X.w*w*w*c*max(dot(n,l),0.)/(pow(d2,.7)+.004)); }
+vec3 extra(vec3 p, vec3 n){ return extra1(p,n,uX0,uXd0,uXc0)+extra1(p,n,uX1,uXd1,uXc1)+extra1(p,n,uX2,uXd2,uXc2); }`;
