@@ -35,7 +35,8 @@ export function pipe(R) {
     float dp=h?v.x-p.x:v.y-p.y, dq=h?q.x-v.x:q.y-v.y; bool near=dp<dq; float t=((near?x:y)<0.)!=(c<mid)?.5-min(dp,dq)/(dp+dq):0.;
     float sub=clamp(abs((2.*(n+s+e+w)+ne+nw+se+sw)/12.-c)/r,0.,1.); sub=sub*sub*(3.-2.*sub); t=max(t,sub*sub*.38); gl_FragColor=TL(m,v+(h?vec2(0.,t*d):vec2(t*d,0.))); }`);
   // how long the graphics chip needs, where the browser is willing to tell
-  const gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), qs = []; let open = null;
+  let broke = false; try { broke = Date.now() - (sessionStorage.lost || '0 0').split(' ')[1] < 9e5; } catch { }
+  const gl = R.getContext(), ext = broke ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2'), qs = []; let open = null;   // after the driver has let go once, the frame is not timed any more
   // the picture has a place that is large enough, and every frame says how much of it is used. so on the move it can be a little softer and sharp again the moment you stand still, without anything being built anew
   const r32 = x => Math.max(64, Math.round(x / 32) * 32);
   const P = { tick: 0, aa: true, main, grade, seen, passes: [], scale: 1, mot: 1, cap: 0, gpu: 0, W: 4, H: 4, w: 0, h: 0,
