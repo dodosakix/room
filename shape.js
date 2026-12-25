@@ -19,3 +19,16 @@ export function shape(raw, e) {
   if (has('K')) { const a = get(e.K, 12, 1, 1, 1); for (let k = 0; k < 4; k++) o['K' + k] = pad(a, 12, k * 3, 3, Int8Array); }
   return o;
 }
+// Everything about a shape that takes time and needs no graphics chip: seen from its own turning point, how big it is, how dense its pictures lie on it, and the big ones cut into pieces of the size of a chair.
+export function trim(o, e, off, cut) {
+  const p = o.P, I = o.I, n = p.length, a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i += 3) for (let k = 0; k < 3; k++) { if (off) p[i + k] -= off[k]; const v = p[i + k]; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; }
+  const ball = L => { const c = [0, 1, 2].map(k => (L.lo[k] + L.hi[k]) / 2); let r = 0; const J = L.I, m = J ? J.length : n / 3; for (let i = 0; i < m; i++) { const q = (J ? J[i] : i) * 3; r = Math.max(r, (p[q] - c[0]) ** 2 + (p[q + 1] - c[1]) ** 2 + (p[q + 2] - c[2]) ** 2); } L.c = c; L.r = Math.sqrt(r); return L; };
+  o.at = ball({ lo: a, hi: b });
+  const dens = (u, one) => { let A = 0, U = 0; for (let k = 0, st = Math.max(1, Math.floor(I.length / 720)) * 3; k < I.length; k += st) { const x = I[k] * 3, y = I[k + 1] * 3, z = I[k + 2] * 3, x1 = p[y] - p[x], y1 = p[y + 1] - p[x + 1], z1 = p[y + 2] - p[x + 2], x2 = p[z] - p[x], y2 = p[z + 1] - p[x + 1], z2 = p[z + 2] - p[x + 2], q = I[k] * 2, r = I[k + 1] * 2, s = I[k + 2] * 2; A += Math.hypot(y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2); U += Math.abs((u[r] - u[q]) * (u[s + 1] - u[q + 1]) - (u[s] - u[q]) * (u[r + 1] - u[q + 1])); } return A > 0 ? Math.sqrt(U / A) / one : 0; };   // how many picture widths fit in a metre
+  o.du = o.U ? dens(o.U, 1) : 0; o.dw = o.W ? dens(o.W, 65535) : 0;
+  if (cut) {
+    const M = new Map(), s = .75; for (let k = 0; k < I.length; k += 3) { const x = I[k] * 3, y = I[k + 1] * 3, z = I[k + 2] * 3, q = Math.floor((p[x] + p[y] + p[z]) / 3 / s) + ',' + Math.floor((p[x + 1] + p[y + 1] + p[z + 1]) / 3 / 1.1) + ',' + Math.floor((p[x + 2] + p[y + 2] + p[z + 2]) / 3 / s); (M.get(q) || M.set(q, []).get(q)).push(I[k], I[k + 1], I[k + 2]); }
+    o.cells = [...M.values()].map(L => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of L) for (let k = 0; k < 3; k++) { const v = p[i * 3 + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } return ball({ I: n / 3 > 65535 ? new Uint32Array(L) : new Uint16Array(L), lo, hi }); });
+  }
+  return o;
+}

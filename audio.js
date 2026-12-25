@@ -3,8 +3,9 @@
 import { ALBUMS, STATIONS, songs, stationURL } from './music.js';
 const hz = m => 440 * 2 ** ((m - 69) / 12), clip = v => Math.min(1, Math.max(0, v)), rnd = (a, b) => a + Math.random() * (b - a);
 
+const hiss = n => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return d; };
 export class Sound {
-  constructor() { this.ctx = null; this.on = true; this.playing = false; this.track = -1; this.song = 0; this.station = 0; this.ph = false; this.pack = null; this.buf = {}; this.loops = {}; this.ear = { p: [0, 0, 0], r: [1, 0, 0] }; this.say = () => { }; this.changed = () => { }; }
+  constructor() { this.white = hiss(96000); this.calm = ms => new Promise(r => setTimeout(r, ms)); this.ctx = null; this.on = true; this.playing = false; this.track = -1; this.song = 0; this.station = 0; this.ph = false; this.pack = null; this.buf = {}; this.loops = {}; this.ear = { p: [0, 0, 0], r: [1, 0, 0] }; this.say = () => { }; this.changed = () => { }; }
 
   start() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
@@ -14,16 +15,15 @@ export class Sound {
     this.master.connect(lim).connect(c.destination); this.fx = c.createGain(); this.fx.gain.value = 2.5; this.fx.connect(this.master);   // small sounds sit on their own, louder bus
     this.sm = c.createGain(); this.sm.gain.value = 1.15; this.sm.connect(this.master);
     // a small dorm-room reverb
-    const n = c.sampleRate * 1.6, ir = c.createBuffer(2, n, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; }
-    this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = .22; this.rev.connect(rg).connect(this.master);
-    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = c.sampleRate * 1.6 | 0, part = ch => { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; return d; };
+    this.rev = c.createConvolver(); (async () => { await this.calm(3200); const a = part(); await this.calm(0); const b = part(); await this.calm(0); const ir = c.createBuffer(2, n, c.sampleRate); ir.copyToChannel(a, 0); ir.copyToChannel(b, 1); this.rev.buffer = ir; })(); const rg = c.createGain(); rg.gain.value = .22; this.rev.connect(rg).connect(this.master);
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); { const w = this.white ||= hiss(96000), d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i += w.length) d.set(w.subarray(0, Math.min(w.length, d.length - i)), i); }
     // music bus: a worn tape wobbles a little and loses its top end, a disc does neither, a radio is narrower
     this.bus = c.createGain(); this.bus.gain.value = 0; const wd = this.wow = c.createDelay(.05), lf = c.createOscillator(), lg = this.wob = c.createGain(); wd.delayTime.value = .012; lf.frequency.value = .62; lg.gain.value = .0005; lf.connect(lg).connect(wd.delayTime); lf.start();
     const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7200; const hp = this.hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55; const mg = this.mg = c.createGain(); mg.gain.value = 1; this.mp = c.createStereoPanner();
     this.bus.connect(wd).connect(lp).connect(hp).connect(mg).connect(this.mp).connect(this.master); mg.connect(this.rev);
     this.an = c.createAnalyser(); this.an.fftSize = 64; mg.connect(this.an);
-    this.room(); this.fetchPack();
+    this.calm(700).then(() => this.room()); this.calm(1800).then(() => this.fetchPack());   // the door is opening: everything that is not heard yet can wait a moment
   }
   mute(on) { this.on = on; if (this.ctx) this.master.gain.setTargetAtTime(on ? .8 : 0, this.ctx.currentTime, .05); this.quiet?.(!on); }
 
@@ -77,20 +77,20 @@ export class Sound {
   }
   whoosh() { if (!this.ctx) return; const t = this.ctx.currentTime; this.hiss(t, 1.4, .07, 'bandpass', 520, .7, .3); }
   foot() { const k = this.fk = ((this.fk || 0) + 1) % 4; k % 2 ? this.play1('step', { r: rnd(.88, 1.1), p: .55 }) : this.play1('foot', { from: k ? .05 : .72, dur: .5, r: rnd(.9, 1.1), p: .55 }); }
-  horn() { this.play1('horn', { r: 1.25, p: .8 }); }
+  horn() { this.play1('horn', { exact: 1, p: .9 }); }
   siren(at) { this.play1('siren', { r: 1.3, p: .8, at }); }
   scratch() { if (!this.ctx) return; const t = this.ctx.currentTime; if (t - (this.ls || 0) < .07) return; this.ls = t; this.play1('scribble', { from: rnd(.05, 1), dur: .11, p: .5 }); }
-  // the car: a real V8, recorded at five engine speeds' worth (see tex/v8.json), blended by revs
-  v8() { return this.vp ??= fetch('tex/v8.json').then(r => r.json()).then(j => ({ rpm: j.rpm, rms: j.rms, b: j.d.map(d => { const q = atob(d), n = q.length, b = this.ctx.createBuffer(1, n, j.rate), o = b.getChannelData(0); for (let i = 0; i < n; i++) { const v = (q.charCodeAt(i) - 128) / 127; o[i] = Math.sign(v) * (256 ** Math.abs(v) - 1) / 255; } return b; }) })); }
+  // the car: a real Dodge V8 at six engine speeds (see tex/v8.json), blended by revs, and the way it starts
+  v8() { return this.vp ??= fetch('tex/v8.json').then(r => r.json()).then(async j => ({ rpm: j.rpm, rms: j.rms, start: j.start && await this.ctx.decodeAudioData(Uint8Array.from(atob(j.start), c => c.charCodeAt(0)).buffer).catch(() => null), b: j.d.map(d => { const q = atob(d), n = q.length, b = this.ctx.createBuffer(1, n, j.rate), o = b.getChannelData(0); for (let i = 0; i < n; i++) { const v = (q.charCodeAt(i) - 128) / 127; o[i] = Math.sign(v) * (256 ** Math.abs(v) - 1) / 255; } return b; }) })); }
   motor(on) {
     if (!this.ctx) return; const c = this.ctx;
-    if (on && !this.mo) { const m = this.mo = {}; this.v8().then(v => { if (this.mo !== m) return; const t = c.currentTime, lp = m.lp = c.createBiquadFilter(), hp = c.createBiquadFilter(), out = m.out = c.createGain(), w = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = .4; hp.type = 'highpass'; hp.frequency.value = 45; out.gain.value = 0; w.gain.value = .5; m.v = v; m.s = v.b.map(b => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(lp); s.start(t, Math.random() * b.duration); return { s, g }; }); lp.connect(hp).connect(out).connect(this.master); out.connect(w).connect(this.rev);
+    if (on && !this.mo) { const m = this.mo = {}; this.v8().then(v => { if (this.mo !== m) return; const t = c.currentTime, lp = m.lp = c.createBiquadFilter(), hp = c.createBiquadFilter(), out = m.out = c.createGain(), w = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = .4; hp.type = 'highpass'; hp.frequency.value = 45; out.gain.value = 0; w.gain.value = .5; m.v = v; m.s = v.b.map(b => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(lp); s.start(t, Math.random() * b.duration); return { s, g }; }); lp.connect(hp).connect(out).connect(this.master); out.connect(w).connect(this.rev); m.t0 = t; if (v.start) { const s = c.createBufferSource(), g = m.st = c.createGain(); s.buffer = v.start; g.gain.value = .62; s.connect(g).connect(this.master); g.connect(w); s.start(t); m.t0 = t + .95; }
       const q = m.q = c.createGain(); q.gain.value = 0; q.connect(this.master); q.connect(this.rev); Promise.resolve(this.need('screech')).then(b => { if (!b || this.mo !== m) return; const n = m.n = c.createBufferSource(); n.buffer = b; n.loop = true; n.connect(q); n.start(0, Math.random()); }); m.ready = true; }).catch(() => { }); }
-    else if (!on && this.mo) { const m = this.mo, t = c.currentTime; this.mo = null; if (m.ready) { m.out.gain.setTargetAtTime(0, t, .18); m.q.gain.setTargetAtTime(0, t, .05); for (const { s } of m.s) { s.playbackRate.setTargetAtTime(s.playbackRate.value * .55, t, .25); s.stop(t + 1.2); } m.n?.stop(t + .4); } }
+    else if (!on && this.mo) { const m = this.mo, t = c.currentTime; this.mo = null; if (m.ready) { m.st?.gain.setTargetAtTime(0, t, .1); m.out.gain.setTargetAtTime(0, t, .18); m.q.gain.setTargetAtTime(0, t, .05); for (const { s } of m.s) { s.playbackRate.setTargetAtTime(s.playbackRate.value * .55, t, .25); s.stop(t + 1.2); } m.n?.stop(t + .4); } }
   }
   vroom(rpm, load, slip) {   // rpm, how far the pedal is down, how much the tyres slide
     const m = this.mo; if (!m?.ready) return; const t = this.ctx.currentTime, R = m.v.rpm, x = Math.log(rpm), l = R.map(Math.log); m.s.forEach(({ s, g }, i) => { const a = i ? clip((x - l[i - 1]) / (l[i] - l[i - 1])) : 1, b = i < R.length - 1 ? clip((l[i + 1] - x) / (l[i + 1] - l[i])) : 1, k = Math.sin(Math.min(a, b) * Math.PI / 2); s.playbackRate.setTargetAtTime(rpm / R[i], t, .018); g.gain.setTargetAtTime(k * .5 / m.v.rms[i], t, .025); });
-    m.lp.frequency.setTargetAtTime(650 + load * 3600 + rpm * .45, t, .05); m.out.gain.setTargetAtTime(.16 + .11 * load + .000012 * rpm, t, .06); m.q.gain.setTargetAtTime(slip > .14 ? .55 * slip * slip : 0, t, .06); m.n?.playbackRate.setTargetAtTime(.92 + .22 * slip + .03 * Math.sin(t * 7.1), t, .05);
+    m.lp.frequency.setTargetAtTime(650 + load * 3600 + rpm * .45, t, .05); { const up = Math.max(clip((t - m.t0) / 1.1), load > .5 ? clip((t - m.t0 + .6) / .4) : 0); m.out.gain.setTargetAtTime((.16 + .11 * load + .000012 * rpm) * up, t, .06); if (m.st && load > .5 && up > .3) { m.st.gain.setTargetAtTime(0, t, .12); m.st = null; } }   // first the starter, then the engine is yours m.q.gain.setTargetAtTime(slip > .14 ? .55 * slip * slip : 0, t, .06); m.n?.playbackRate.setTargetAtTime(.92 + .22 * slip + .03 * Math.sin(t * 7.1), t, .05);
   }
   crackle(n = 1) { if (!this.ctx || !this.mo) return; const t = this.ctx.currentTime; for (let i = 0; i < n; i++) { const s = t + i * (.05 + Math.random() * .07), p = .6 - i * .10; this.hiss(s, .05, .20 * p, 'lowpass', 900 + Math.random() * 900, .8, .001); const o = this.osc(150 + Math.random() * 40, s, .06, .30 * p, 'triangle', .001); o.frequency.exponentialRampToValueAtTime(62, s + .05); } }
   bub(t0, n, span, p = .05) { for (let i = 0; i < n; i++) { const s = t0 + Math.random() * span, f = 260 + Math.random() * 620, o = this.osc(f, s, .07, p * (.4 + Math.random() * .8), 'sine', .005); o.frequency.exponentialRampToValueAtTime(f * (1.5 + Math.random() * .8), s + .06); } }

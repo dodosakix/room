@@ -40,9 +40,15 @@ export const NORMAL = `vec3 nG = normal;
   vec2 gu=X?vWp.zy:Y?vWp.xz:vWp.xy; vec4 gs=texture2D(tDet,gu*(wl?9.:19.))*2.-1.; vec2 s=(wl?gs.rg*.030:gs.ba*.060)*am; vec3 g=X?vec3(0.,s.y,s.x):Y?vec3(s.x,0.,s.y):vec3(s.x,s.y,0.); normal=normalize(normal-(viewMatrix*vec4(g,0.)).xyz); }
 #endif`;
 export const LIGHT = `
+#ifndef FRK
+#define FRK 4.0
+#endif
 #if defined( RE_IndirectDiffuse )
   vec3 irrL, irrE;   // irrE: without the sun, whose own shine is worked out apart
   { vec3 mL=cub(texture2D(lightMap,vLightMapUv).rgb)*uS.x*uOn.x, mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uOn.y*uTint, mN=cub(texture2D(tNite,vLightMapUv).rgb)*uS.z*uOn.z*uNite; float lV=1.;
+  #ifdef FRI
+    { float k=vWp.x<2.8222&&vWp.y>.556&&vWp.y<.594?max(uFr.x,uFr.y):vWp.y>.5833?uFr.y:uFr.x; if(vWp.x<2.8222){ vec2 q=max(abs(vec2(vWp.z+3.49,vWp.y-.45))-vec2(.215,.400),0.); k=max(k,smoothstep(.0215,.0245,length(q))); } mL*=k; mN*=k; lV=k; mS=cub(texture2D(tScr,vLightMapUv).rgb)*uS.y*uFr.z*vec3(1.,.765,.47)*FRK; }   // the inside of the fridge: worked out with both doors open; its own bulb takes the place of the screens
+  #endif
     { vec3 lq=mix(vec3(1.),texture2D(tLeo,vLightMapUv).rgb,uLeo); mL*=lq.r; mS*=lq.g; mN*=lq.b; lV=lq.r; }   // what he takes away while he sits at his desk
   #ifdef FUR
     irrL=(mL+mS+mN+uSc*.50*sunVis(vWp,inverseTransformDirection(nG,viewMatrix)))*mix(.34,1.22,vFh); irrE=irrL;
@@ -55,7 +61,11 @@ export const LIGHT = `
     #ifdef DIMDAY
       mN=min(mN,uNite*uOn.z*.026);
     #endif
+  #ifdef FRI
+    irrL=irrE=mL+mS+mN;
+  #else
     irrL=irrE=mL+mS+mN+extra(vWp,pW);
+  #endif
     float nv=abs(dot(pW,V))+1e-4, sv=0.;
     #ifndef NOSUN
       sv=sunVis(vWp,pW);
@@ -67,6 +77,10 @@ export const LIGHT = `
       float Dg=aa/(PI*dd*dd)*(a/a2)*(a/a2)*(a/a3), Vg=.5/(nl*sqrt(nv*nv*(1.-aa)+aa)+nv*sqrt(nl*nl*(1.-aa)+aa)+1e-4); vec3 Fr=material.specularColor+(material.specularF90-material.specularColor)*pow(1.-max(dot(V,Hh),0.),5.);
       reflectedLight.directSpecular+=min(Fr*(Dg*Vg*nl*PI*.72/(d2+.012)),vec3(12.))*vec3(1.,.77,.49)*uOn.x*texture2D(tVis,vLightMapUv).r*lV*smoothstep(-.02,.06,dot(gW,normalize(vec3(1.362,1.38,-2.94)-vWp)));
     }
+    #ifdef FRI
+    if(uFr.z>.01&&vWp.y<.5833){ vec3 l=vec3(3.018,.473,-3.3245)-vWp; float d2=dot(l,l), d=sqrt(d2); l/=d; vec3 h=normalize(l+V); float r=clamp(material.roughness*material.roughness,.02,1.), ar=clamp(r+.034/d,0.,1.), aa=r*r, nh=max(dot(pW,h),0.), q=nh*nh*(aa-1.)+1., nl=max(dot(pW,l),0.), g=.5/(nl*sqrt(nv*nv*(1.-aa)+aa)+nv*sqrt(nl*nl*(1.-aa)+aa)+1e-4);
+      vec3 F=material.specularColor+(material.specularF90-material.specularColor)*pow(1.-max(dot(V,h),0.),5.); reflectedLight.directSpecular+=min(F*(aa/(PI*q*q)*(r/ar)*(r/ar)*g*nl*PI*.034/(d2+.0012)),vec3(6.))*vec3(1.,.765,.47)*uFr.z*FRK*smoothstep(.0,.06,dot(gW,l))*smoothstep(.004,.03,mS.r); }
+    #endif
     #ifdef SHEEN
       reflectedLight.indirectDiffuse+=irrL*material.diffuseColor*uDet.z*pow(1.-min(nv,1.),2.5);
     #endif
@@ -74,7 +88,9 @@ export const LIGHT = `
   }
   irradiance+=irrL*PI;
 #endif
-#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( FRI )
+  { vec3 r=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix); float k=vWp.y>.5833?uFr.y:uFr.x; radiance+=mix(irrE*.80,getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*k,smoothstep(.05,.65,-r.x)); }   // white walls all around, the room only through the open door
+#elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*clamp(dot(irrE,vec3(1.2))*uRf+.10,0.,1.)
   #ifdef BACKW
     *(.13+.87*smoothstep(-.20,.40,inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix).x))   // its back stands against the window: what would mirror the sky mirrors the frame itself
